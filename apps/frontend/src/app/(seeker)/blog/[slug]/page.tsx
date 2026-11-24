@@ -2,15 +2,24 @@
 // One blog post. Markdown from the blog_posts collection (written in the admin
 // panel at /admin/blog, served by /api/public/blog), rendered on the server
 // (no raw HTML — react-markdown without rehype-raw, as in shared/Markdown.tsx),
-// with Article + BreadcrumbList JSON-LD. Internal links render as next/link.
+// with Article + BreadcrumbList + FAQPage JSON-LD.
+//
+// The reading layout is deliberate, not decorative. Average scroll depth is
+// about 50% on desktop and 45% on mobile, so this page is built for a reader
+// who will probably not reach the end: the standfirst states the finding, the
+// contents rail shows the shape of the argument, and the progress rail shows
+// how much is left. Styles live in styles/blog.css.
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { JsonLd } from '../../../../components/schema/JsonLd';
+import BlogReader from '../../../../components/seeker/blog/BlogReader';
 import { getPublishedBlogPostServer, getPublishedBlogPostsServer } from '../../../../lib/server-api/blog';
 import { buildArticleSchema, buildBreadcrumbListSchema, buildFaqPageSchema } from '../../../../lib/schema';
+import { buildOutline, readingMinutes, slugifyHeading } from '../../../../lib/blog-outline';
 import { absoluteUrl } from '../../../../lib/site-url';
 
 // New posts appear without a deploy: pages render on first request, then cache.
@@ -28,9 +37,6 @@ export const revalidate = 60;
 // simply rendered per request. Nothing is lost by matching it: freshness still
 // comes from the 60-second data cache in publicServerFetch, so repeat renders
 // do not re-hit Express.
-//
-// If this group ever stops reading cookies in its layout, prerendering the
-// published slugs becomes possible again — and only then.
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -49,52 +55,63 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-// remark-gfm parses tables, H3s and the rest, but anything not mapped here
-// rendered with bare browser defaults — black-on-white tables on a dark page.
-// The top-ranking competitor page for these queries leads with a
-// quick-reference table, so this is table stakes rather than decoration.
-const components: Components = {
-  a: ({ href, children }) => (href?.startsWith('/')
-    ? <Link href={href}>{children}</Link>
-    : <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>),
-  h2: ({ children }) => <h2 style={{ fontSize: '1.4rem', fontWeight: 600, margin: '2em 0 0.6em', letterSpacing: '-0.01em' }}>{children}</h2>,
-  h3: ({ children }) => <h3 style={{ fontSize: '1.1rem', fontWeight: 600, margin: '1.6em 0 0.5em' }}>{children}</h3>,
-  p: ({ children }) => <p style={{ margin: '0 0 1.1em' }}>{children}</p>,
-  ul: ({ children }) => <ul style={{ margin: '0 0 1.1em', paddingLeft: '1.3em', display: 'grid', gap: 6 }}>{children}</ul>,
-  ol: ({ children }) => <ol style={{ margin: '0 0 1.1em', paddingLeft: '1.3em', display: 'grid', gap: 6 }}>{children}</ol>,
-  strong: ({ children }) => <strong style={{ fontWeight: 600, color: 'var(--ink)' }}>{children}</strong>,
-  blockquote: ({ children }) => (
-    <blockquote style={{
-      margin: '0 0 1.1em', padding: '2px 0 2px 16px',
-      borderLeft: '2px solid var(--accent)', color: 'var(--ink-muted)',
-    }}>{children}</blockquote>
-  ),
-  code: ({ children }) => (
-    <code style={{
-      fontFamily: 'var(--font-jetbrains-mono), monospace', fontSize: '0.88em',
-      background: 'var(--surface-2)', border: '1px solid var(--border)',
-      borderRadius: 4, padding: '1px 5px',
-    }}>{children}</code>
-  ),
-  hr: () => <hr style={{ border: 0, borderTop: '1px solid var(--border)', margin: '2.2em 0' }} />,
-  // The wrapper scrolls instead of the page: a 4-column table has nowhere to go
-  // on a 360px screen, and overflowing the body breaks the whole layout.
-  table: ({ children }) => (
-    <div style={{ overflowX: 'auto', margin: '0 0 1.4em' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>{children}</table>
-    </div>
-  ),
-  th: ({ children }) => (
-    <th style={{
-      textAlign: 'left', padding: '8px 12px', whiteSpace: 'nowrap',
-      borderBottom: '1px solid var(--border-loud)', color: 'var(--ink-2)',
-      fontWeight: 600, fontSize: 13,
-    }}>{children}</th>
-  ),
-  td: ({ children }) => (
-    <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', verticalAlign: 'top' }}>{children}</td>
-  ),
-};
+/** The visible text of a heading, so its id matches the contents entry. */
+function nodeText(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(nodeText).join('');
+  if (typeof node === 'object' && 'props' in node) {
+    return nodeText((node as { props?: { children?: ReactNode } }).props?.children);
+  }
+  return '';
+}
+
+/**
+ * Markdown element renderers.
+ *
+ * remark-gfm parses tables and headings; without a renderer here they fall
+ * back to browser defaults, which on a dark page means black-on-white tables.
+ * Each one carries a class from styles/blog.css instead.
+ */
+function buildComponents(): Components {
+  // Headings repeat across a post, so ids are deduplicated the same way the
+  // outline does it — otherwise two "Frequently asked questions" sections
+  // would share an anchor.
+  const used = new Map<string, number>();
+
+  return {
+    a: ({ href, children }) => (href?.startsWith('/')
+      ? <Link href={href}>{children}</Link>
+      : <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>),
+
+    h2: ({ children }) => {
+      const text = nodeText(children);
+      const base = slugifyHeading(text);
+      const seen = used.get(base) ?? 0;
+      used.set(base, seen + 1);
+      const id = seen === 0 ? base : `${base}-${seen + 1}`;
+      return (
+        <h2 id={id}>
+          <a className="bl-anchor" href={`#${id}`} aria-label={`Link to ${text}`}>#</a>
+          {children}
+        </h2>
+      );
+    },
+
+    h3: ({ children }) => <h3 id={slugifyHeading(nodeText(children))}>{children}</h3>,
+
+    // Two wrappers on purpose: the outer one draws the card and clips the
+    // rounded corners, the inner one scrolls. Scrolling the element that has
+    // the border would slide the border away with the content.
+    table: ({ children }) => (
+      <div className="bl-tablewrap">
+        <div className="bl-tablescroll">
+          <table>{children}</table>
+        </div>
+      </div>
+    ),
+  };
+}
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -104,13 +121,18 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   const { slug } = await params;
   const post = await getPublishedBlogPostServer(slug);
   if (!post) notFound();
+
   const others = (await getPublishedBlogPostsServer().catch(() => []))
-    .filter(other => other.slug !== post.slug).slice(0, 3);
+    .filter(other => other.slug !== post.slug)
+    .slice(0, 3);
+
   const publishedAt = post.publishedAt ?? post.updatedAt ?? new Date().toISOString();
   const faqSchema = buildFaqPageSchema(post.body);
+  const outline = buildOutline(post.body);
+  const minutes = readingMinutes(post.body);
 
   return (
-    <main style={{ width: '100%', maxWidth: 760, margin: '0 auto', padding: 'clamp(20px, 4vw, 40px) clamp(16px, 4vw, 24px) 64px' }}>
+    <main className="bl-page">
       <JsonLd schema={buildArticleSchema({
         title: post.title, description: post.description, path: `/blog/${post.slug}`,
         publishedAt, updatedAt: post.updatedAt ?? undefined, author: post.author,
@@ -123,29 +145,86 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           always matches what the reader can see. */}
       {faqSchema && <JsonLd schema={faqSchema} />}
 
-      <Link href="/blog" style={{ fontSize: 13, textDecoration: 'none', color: 'var(--ink-muted)' }}>← Blog</Link>
-      <article>
-        <header style={{ margin: '16px 0 28px' }}>
-          <h1 className="font-display" style={{ fontSize: 'clamp(2rem, 4.5vw, 2.8rem)', fontWeight: 400, letterSpacing: '-0.03em', lineHeight: 1.1 }}>
-            {post.title}
-          </h1>
-          <p style={{ marginTop: 12, fontSize: 14, color: 'var(--ink-muted)' }}>
-            {post.author} · <time dateTime={publishedAt}>{formatDate(publishedAt)}</time>
-          </p>
-        </header>
-        <div style={{ fontSize: 17, lineHeight: 1.7, color: 'var(--ink)' }}>
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{post.body}</ReactMarkdown>
-        </div>
-      </article>
+      <BlogReader headingIds={outline.map(entry => entry.id)} />
 
-      {others.length > 0 && (
-        <aside style={{ marginTop: 48, paddingTop: 24, borderTop: '1px solid var(--border)' }} aria-labelledby="more-posts">
-          <h2 id="more-posts" style={{ fontSize: 18, fontWeight: 600, marginBottom: 12 }}>More from the blog</h2>
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
-            {others.map(other => <li key={other.slug}><Link href={`/blog/${other.slug}`}>{other.title}</Link></li>)}
-          </ul>
-        </aside>
-      )}
+      <div className="bl-shell">
+        {/* Contents rail. Hidden below 1180px by CSS rather than unmounted, so
+            the markup stays in the document for assistive technology. */}
+        <nav className="bl-toc" aria-label="On this page">
+          {outline.length > 1 && (
+            <>
+              <p className="bl-toc__label">On this page</p>
+              <ul className="bl-toc__list">
+                {outline.map(entry => (
+                  <li key={entry.id}>
+                    <a className="bl-toc__link" href={`#${entry.id}`} data-toc-for={entry.id}>
+                      {entry.text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </nav>
+
+        <div>
+          <Link href="/blog" className="bl-back">
+            <span className="bl-back__arrow" aria-hidden="true">←</span> All guides
+          </Link>
+
+          <article>
+            <header className="bl-head">
+              <p className="bl-head__eyebrow">Guide</p>
+              <h1 className="font-display bl-title">{post.title}</h1>
+              {post.description && <p className="bl-standfirst">{post.description}</p>}
+
+              <div className="bl-meta">
+                <span className="bl-meta__author">{post.author}</span>
+                <span className="bl-meta__dot" aria-hidden="true" />
+                <time dateTime={publishedAt}>{formatDate(publishedAt)}</time>
+                <span className="bl-meta__dot" aria-hidden="true" />
+                <span>{minutes} min read</span>
+              </div>
+
+              {post.tags.length > 0 && (
+                <div className="bl-tags">
+                  {post.tags.map(tag => <span key={tag} className="bl-tag">{tag}</span>)}
+                </div>
+              )}
+            </header>
+
+            <div className="bl-prose">
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={buildComponents()}>
+                {post.body}
+              </ReactMarkdown>
+            </div>
+          </article>
+
+          {others.length > 0 && (
+            <aside className="bl-more" aria-labelledby="more-posts">
+              <p className="bl-more__label" id="more-posts">Keep reading</p>
+              <ul className="bl-more__list">
+                {others.map(other => (
+                  <li key={other.slug}>
+                    <Link href={`/blog/${other.slug}`} className="bl-card">
+                      <h3 className="bl-card__title">{other.title}</h3>
+                      <p className="bl-card__desc">{other.description}</p>
+                      {/* The listing payload carries no body, so there is no
+                          reading estimate to show here — the date is the one
+                          honest fact available without fetching each post. */}
+                      {other.publishedAt && (
+                        <p className="bl-card__meta">
+                          <time dateTime={other.publishedAt}>{formatDate(other.publishedAt)}</time>
+                        </p>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </aside>
+          )}
+        </div>
+      </div>
     </main>
   );
 }
