@@ -112,8 +112,8 @@ function buildPayload(data = {}, siteName) {
 
   // Pre-compute cleaned description + auto tags
   if (payload.Description) {
-    payload.DescriptionCleaned = cleanJobDescription(payload.Description);
-    payload.DescriptionPlain = getPlainTextForTagging(payload);
+    const cleaned = cleanJobDescription(payload.Description);
+    payload.DescriptionPlain = getPlainTextForTagging({ ...payload, DescriptionCleaned: cleaned });
     const tags = generateJobTags(payload);
     payload.autoTags = tags;
     payload.isEntryLevel = tags.isEntryLevel;
