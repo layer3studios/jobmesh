@@ -73,6 +73,11 @@ export const workdayConfig = {
     ...createCompanyPages({
         companies: companyBoards,
         readCompany: readWorkdayBoard,
+        // Some companies have several boards under one JobID prefix. Sparing all of
+        // them when one fails is the safe direction.
+        describeBoard: ({ company, site }) => ({
+            name: `${company}/${site}`, savedJobField: 'JobID', savedJobPrefix: `workday_${company}_`,
+        }),
         delayMilliseconds: COMPANY_DELAY_MILLISECONDS,
     }),
 

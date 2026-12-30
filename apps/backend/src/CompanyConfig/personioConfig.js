@@ -96,6 +96,9 @@ export const personioConfig = {
     ...createCompanyPages({
         companies: companyTargets,
         readCompany: readPersonioFeed,
+        describeBoard: ({ subdomain }) => ({
+            name: subdomain, savedJobField: 'JobID', savedJobPrefix: `personio_${subdomain}_`,
+        }),
         delayMilliseconds: COMPANY_DELAY_MILLISECONDS,
     }),
 

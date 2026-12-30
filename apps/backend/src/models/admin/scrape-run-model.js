@@ -62,6 +62,8 @@ export async function recordScrapeRun({
   jobsFetched,
   newJobs,
   deletedExpired,
+  boardsRead,
+  boardsFailed,
   scrapedSuccessfully = false,
   errorMessage = null,
 } = {}) {
@@ -77,6 +79,8 @@ export async function recordScrapeRun({
       jobsFetched: count(jobsFetched),
       newJobs: count(newJobs),
       deletedExpired: count(deletedExpired),
+      boardsRead: count(boardsRead),
+      boardsFailed: count(boardsFailed),
       scrapedSuccessfully: Boolean(scrapedSuccessfully),
       errorMessage: errorMessage ? String(errorMessage) : null,
       startedAtExpiry: expiryFor(started),

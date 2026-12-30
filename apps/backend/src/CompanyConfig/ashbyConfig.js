@@ -38,6 +38,9 @@ export const ashbyConfig = {
     ...createCompanyPages({
         companies: companyBoardNames,
         readCompany: readAshbyBoard,
+        describeBoard: (boardName) => ({
+            name: boardName, savedJobField: 'JobID', savedJobPrefix: `ashby_${boardName}_`,
+        }),
         delayMilliseconds: COMPANY_DELAY_MILLISECONDS,
     }),
 

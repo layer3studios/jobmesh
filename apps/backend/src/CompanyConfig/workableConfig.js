@@ -76,7 +76,8 @@ async function fetchSearchPage(pageIndex) {
     // Double-check India location (the API's location filter is fuzzy)
     const indiaJobs = jobs.filter(hasIndiaLocation);
     console.log(`[Workable] Page ${pageIndex + 1}: ${indiaJobs.length} India jobs (${jobs.length} raw)`);
-    return { jobs: indiaJobs, readError: null };
+    const isCutShort = pageIndex + 1 >= MAX_PAGES && searchPosition.nextPageToken !== null;
+    return { jobs: indiaJobs, readError: isCutShort ? `stopped after ${MAX_PAGES} pages` : null };
 }
 
 export const workableConfig = {
@@ -89,6 +90,10 @@ export const workableConfig = {
     getTotal: () => Math.min(searchPosition.pagesRead + (searchPosition.nextPageToken ? 1 : 0), MAX_PAGES),
     fetchPage: fetchSearchPage,
     getJobs: (searchPage) => searchPage.jobs,
+    // One search covers every company, so a missing page could hide any saved job.
+    describeBoard: (pageIndex) => ({
+        name: `search page ${pageIndex + 1}`, savedJobField: 'JobID', savedJobPrefix: 'workable_',
+    }),
 
     // ─── Field extractors ─────────────────────────────────────────────────
     // The jobs.workable.com API returns objects with this shape:

@@ -27,6 +27,9 @@ export const greenhouseConfig = {
     ...createCompanyPages({
         companies: companyBoardTokens,
         readCompany: readGreenhouseBoard,
+        describeBoard: (boardToken) => ({
+            name: boardToken, savedJobField: 'JobID', savedJobPrefix: `greenhouse_${boardToken}_`,
+        }),
         delayMilliseconds: COMPANY_DELAY_MILLISECONDS,
     }),
     

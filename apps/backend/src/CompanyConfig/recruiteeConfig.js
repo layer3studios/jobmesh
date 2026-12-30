@@ -49,6 +49,7 @@ export const recruiteeConfig = {
   ...createCompanyPages({
     companies: companySlugs,
     readCompany: readRecruiteeBoard,
+    describeBoard: (slug) => ({ name: slug, savedJobField: 'JobID', savedJobPrefix: `recruitee_${slug}_` }),
     delayMilliseconds: randomDelay,
   }),
 

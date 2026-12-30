@@ -17,72 +17,73 @@ import { scrapeSite } from '../core/scraperEngine.js';
 import { runParsePhase } from './scraper-parse-phase.js';
 import { newRunId, recordScrapeRun } from '../models/admin/scrape-run-model.js';
 
+const MAXIMUM_NAMED_BOARDS = 5;
+
 let isScraping = false;
 
 /** Live view of the scrape lock, for the admin health dashboard's run-now route. */
 export const isScraperRunning = () => isScraping;
 
+/** Why some boards went unread, short enough for one line of the run history. */
+function summariseUnreadBoards(unreadBoards, boardsRead) {
+  if (unreadBoards.length === 0) return null;
+  const examples = unreadBoards.slice(0, MAXIMUM_NAMED_BOARDS).map(({ name, reason }) => `${name} (${reason})`);
+  return `${unreadBoards.length} of ${unreadBoards.length + boardsRead} boards not fully read: ${examples.join(', ')}`;
+}
+
+/** Close the jobs that left their board. Boards that were not read are left alone. */
+async function closeMissingJobs(siteName, { scrapedSuccessfully, seenJobIds, unreadBoards }) {
+  if (scrapedSuccessfully && seenJobIds.size > 0) return expireUnseenJobs(siteName, seenJobIds, unreadBoards);
+  console.log(`[${siteName}] scrape incomplete — 7-day fallback cleanup`);
+  return expireStaleJobs(siteName, unreadBoards);
+}
+
 /**
- * Phase 1: scrape + clean up every site.
- * Each site also emits one scrape_runs row. The recording is fire-and-forget
- * (recordScrapeRun swallows its own errors). A site that fails is recorded and
- * the loop moves on: one broken source must not cost the others their scrape.
+ * Phase 1 for one site: scrape, clean up, and record one scrape_runs row. Never
+ * throws: one broken source must not cost the others their scrape. The recording
+ * is fire-and-forget (recordScrapeRun swallows its own errors).
  */
+async function scrapeAndRecordSite(siteConfig, existingIDsMap, runId) {
+  const { siteName } = siteConfig;
+  const startedAt = new Date();
+  let siteRun = { newJobs: [], newJobCount: 0, seenJobIds: new Set(), boardsRead: 0, unreadBoards: [] };
+  let closedJobCount = 0;
+  let errorMessage = null;
+
+  try {
+    siteRun = await scrapeSite(siteConfig, existingIDsMap, { shouldCollectNewJobs: SCRAPER_JD_EXTRACTION_ENABLED });
+    errorMessage = siteRun.errorMessage;
+    closedJobCount = await closeMissingJobs(siteName, siteRun);
+  } catch (error) {
+    errorMessage = error?.message ?? String(error);
+    console.error(`[${siteName}] failed, moving on to the next source: ${errorMessage}`);
+  }
+
+  await recordScrapeRun({
+    runId,
+    siteName,
+    startedAt,
+    jobsFetched: siteRun.seenJobIds.size,
+    newJobs: siteRun.newJobCount,
+    deletedExpired: closedJobCount,
+    boardsRead: siteRun.boardsRead,
+    boardsFailed: siteRun.unreadBoards.length,
+    scrapedSuccessfully: errorMessage === null && siteRun.scrapedSuccessfully,
+    errorMessage: errorMessage ?? summariseUnreadBoards(siteRun.unreadBoards, siteRun.boardsRead),
+  });
+  return siteRun;
+}
+
+/** Phase 1: scrape + clean up every site, one after another. */
 export async function fetchAllSites(existingIDsMap, runId, siteConfigs = SITES_CONFIG) {
   const allNewJobs = []; // JobIDs only, and only while the parse phase is enabled
   let totalNewJobCount = 0;
-
   for (const siteConfig of siteConfigs) {
     if (!siteConfig?.siteName) continue;
-
-    const startedAt = new Date();
-    let seen = 0;
-    let fetchedNewJobs = 0;
-    let deletedExpired = 0;
-
-    try {
-      const { newJobs, newJobCount, seenJobIds, scrapedSuccessfully } = await scrapeSite(
-        siteConfig, existingIDsMap, { shouldCollectNewJobs: SCRAPER_JD_EXTRACTION_ENABLED },
-      );
-      console.log(`[${siteConfig.siteName}] ${newJobCount} new jobs`);
-      totalNewJobCount += newJobCount;
-      allNewJobs.push(...newJobs);
-      seen = seenJobIds.size;
-      fetchedNewJobs = newJobCount;
-
-      // Cleanup stays per-site and immediate — it depends on that site's crawl.
-      if (scrapedSuccessfully && seenJobIds.size > 0) {
-        deletedExpired = await expireUnseenJobs(siteConfig.siteName, seenJobIds);
-      } else {
-        console.log(`[${siteConfig.siteName}] scrape incomplete — 7-day fallback cleanup`);
-        deletedExpired = await expireStaleJobs(siteConfig.siteName);
-      }
-
-      await recordScrapeRun({
-        runId,
-        siteName: siteConfig.siteName,
-        startedAt,
-        jobsFetched: seen,
-        newJobs: fetchedNewJobs,
-        deletedExpired,
-        scrapedSuccessfully,
-        errorMessage: null,
-      });
-    } catch (err) {
-      await recordScrapeRun({
-        runId,
-        siteName: siteConfig.siteName,
-        startedAt,
-        jobsFetched: seen,
-        newJobs: fetchedNewJobs,
-        deletedExpired,
-        scrapedSuccessfully: false,
-        errorMessage: err?.message ?? String(err),
-      });
-      console.error(`[${siteConfig.siteName}] failed, moving on to the next source: ${err?.message ?? err}`);
-    }
+    const { newJobs, newJobCount } = await scrapeAndRecordSite(siteConfig, existingIDsMap, runId);
+    allNewJobs.push(...newJobs);
+    totalNewJobCount += newJobCount;
   }
-
   return { allNewJobs, totalNewJobCount };
 }
 

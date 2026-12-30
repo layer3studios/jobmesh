@@ -69,6 +69,9 @@ export const smartRecruitersConfig = {
     ...createCompanyPages({
         companies: companyIdentifiers,
         readCompany: readSmartRecruitersBoard,
+        describeBoard: (companyId) => ({
+            name: companyId, savedJobField: 'JobID', savedJobPrefix: `sr_${companyId}_`,
+        }),
         delayMilliseconds: REQUEST_DELAY_MILLISECONDS,
     }),
 
