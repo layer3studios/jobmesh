@@ -8,12 +8,15 @@ import { runParsePhase } from '../../src/tasks/scraper-parse-phase.js';
 
 const job = (id) => ({ JobID: id, JobTitle: `Job ${id}`, Description: 'desc' });
 const THREE_JOBS = [job('a'), job('b'), job('c')];
+// Stubbed so this file never opens a connection: the real gate reads MONGO_URI.
+const isFeatureEnabled = async () => true;
 const stubClient = { generateContent: async () => '{}' };
 
 test('phase 2 parses every job sequentially, in order', async () => {
   const seen = [];
   const result = await runParsePhase(THREE_JOBS, {
     enabled: true,
+    isFeatureEnabled,
     getClient: () => stubClient,
     extractAndStoreRequirements: async (j) => { seen.push(j.JobID); },
   });
@@ -25,6 +28,7 @@ test('phase 2 stops immediately when every model is rate-limited', async () => {
   const seen = [];
   const result = await runParsePhase(THREE_JOBS, {
     enabled: true,
+    isFeatureEnabled,
     getClient: () => stubClient,
     extractAndStoreRequirements: async (j) => {
       seen.push(j.JobID);
@@ -51,6 +55,7 @@ test('SCRAPER_JD_EXTRACTION_ENABLED=false skips phase 2 entirely', async () => {
 test('no AI client means nothing is parsed, but nothing throws', async () => {
   const result = await runParsePhase(THREE_JOBS, {
     enabled: true,
+    isFeatureEnabled,
     getClient: () => null,
     extractAndStoreRequirements: async () => { throw new Error('should not run'); },
   });
@@ -61,6 +66,7 @@ test('one extraction failure does not stop the loop', async () => {
   const seen = [];
   const result = await runParsePhase(THREE_JOBS, {
     enabled: true,
+    isFeatureEnabled,
     getClient: () => stubClient,
     extractAndStoreRequirements: async (j) => {
       seen.push(j.JobID);
@@ -75,7 +81,7 @@ test('one extraction failure does not stop the loop', async () => {
 
 test('an empty fetch phase is a no-op', async () => {
   assert.deepEqual(
-    await runParsePhase([], { enabled: true, getClient: () => stubClient }),
+    await runParsePhase([], { enabled: true, isFeatureEnabled, getClient: () => stubClient }),
     { parsed: 0, skipped: 0, failed: 0 },
   );
 });
