@@ -1,9 +1,12 @@
-import fetch from 'node-fetch';
 import { companyTargets } from './personio-companies.js';
 import { XMLParser } from 'fast-xml-parser';
 import { StripHtml, SanitizeHtml } from '../utils.js';
-import { isIndiaString, normalizeWorkplaceType, normalizeEmploymentType } from '../core/Locationprefilters.js';
-import { normalizeArray } from '../core/jobExtractor.js';
+import { isIndiaString } from '../core/Locationprefilters.js';
+import { requestBoard } from '../core/board-request-helpers.js';
+import { createCompanyPages } from '../core/company-page-helpers.js';
+
+const COMPANY_DELAY_MILLISECONDS = 500;
+const FEED_ELEMENT = 'workzag-jobs';
 
 // ─── Seniority mapping (Personio → JobMesh ExperienceLevel) ───────────────
 const SENIORITY_MAP = {
@@ -51,104 +54,50 @@ function assembleDescription(jobDescriptionsBlock, asHtml) {
         .join('\n\n');
 }
 
+// ─── India detection ─────────────────────────────────────────────────────
+function collectAllOffices(job) {
+    const extras = job.additionalOffices?.office;
+    return [job.office, ...(Array.isArray(extras) ? extras : [extras])]
+        .filter((office) => typeof office === 'string' && office);
+}
+
+function isIndiaJob(job) {
+    return collectAllOffices(job).some((office) => isIndiaString(office));
+}
+
+/** One company's India jobs from its XML feed, or null when the feed is gone. */
+async function readPersonioFeed({ subdomain, tld }) {
+    const xmlText = await requestBoard(`https://${subdomain}.jobs.personio.${tld}/xml?language=en`, {
+        headers: { 'Accept': 'application/xml,text/xml' },
+        isText: true,
+    });
+    if (xmlText === null) return null;
+
+    const feed = xmlParser.parse(xmlText);
+    // An open feed with no jobs is an empty <workzag-jobs>. A page without that
+    // element is something else entirely, such as a login or error page.
+    if (!Object.hasOwn(feed, FEED_ELEMENT)) throw new Error('response is not a Personio job feed');
+    const positions = feed[FEED_ELEMENT]?.position || [];
+
+    const indiaJobs = positions.filter(isIndiaJob);
+    if (indiaJobs.length > 0) {
+        console.log(`[Personio] ${subdomain}: ${indiaJobs.length} matching jobs (${positions.length} total)`);
+    }
+    return indiaJobs.map((job) => ({ ...job, _subdomain: subdomain, _tld: tld }));
+}
+
 export const personioConfig = {
     siteName: "Personio Jobs",
     baseUrl: null, // not used — each company has its own subdomain
 
     companyTargets,
+    isIndiaJob,
 
-    // Internal state
-    _allJobsQueue: [],
-    _initialized: false,
-
-    // ─── Initialize: fetch all XML feeds upfront ──────────────────────────
-    async initialize() {
-        if (this._initialized) return;
-
-        console.log(`[Personio] Fetching jobs from ${this.companyTargets.length} companies...`);
-
-        let successCount = 0;
-        let failCount = 0;
-
-        for (const target of this.companyTargets) {
-            const { subdomain, tld } = target;
-            const url = `https://${subdomain}.jobs.personio.${tld}/xml?language=en`;
-
-            try {
-                const response = await fetch(url, {
-                    headers: { 'Accept': 'application/xml,text/xml' },
-                });
-
-                if (!response.ok) {
-                    failCount++;
-                    continue;
-                }
-
-                const xmlText = await response.text();
-                const parsed = xmlParser.parse(xmlText);
-                const positions = parsed?.['workzag-jobs']?.position || [];
-
-                if (positions.length === 0) {
-                    continue;
-                }
-
-                // Filter to India jobs only
-                const indiaJobs = positions
-                    .filter(job => this.isIndiaJob(job))
-                    .map(job => ({
-                        ...job,
-                        _subdomain: subdomain,
-                        _tld: tld,
-                    }));
-
-                if (indiaJobs.length > 0) {
-                    console.log(`[Personio] ✅ ${subdomain}: ${indiaJobs.length} jobs in India (${positions.length} total)`);
-                    this._allJobsQueue.push(...indiaJobs);
-                    successCount++;
-                }
-
-                // Rate limit: 500ms between companies
-                await new Promise(resolve => setTimeout(resolve, 500));
-
-            } catch (error) {
-                failCount++;
-                console.error(`[Personio] ❌ ${subdomain}: ${error.message}`);
-            }
-        }
-
-        console.log(`[Personio] 📊 Summary: ${successCount} companies with India jobs, ${failCount} failed`);
-        console.log(`[Personio] 💼 Total jobs found: ${this._allJobsQueue.length}`);
-        this._initialized = true;
-    },
-
-    // ─── Required by scraperEngine ────────────────────────────────────────
-    async fetchPage(offset, limit) {
-        if (!this._initialized) await this.initialize();
-        const jobs = this._allJobsQueue.slice(offset, offset + limit);
-        return { jobs, total: this._allJobsQueue.length };
-    },
-
-    getJobs(data) { return data.jobs || []; },
-    getTotal(data) { return data.total || 0; },
-
-    // ─── India detection ──────────────────────────────────────────────────
-    isIndiaJob(job) {
-        const offices = this.collectAllOffices(job);
-        return offices.some(loc => isIndiaString(loc));
-    },
-
-    // ─── Helpers ──────────────────────────────────────────────────────────
-    collectAllOffices(job) {
-        const offices = [];
-        if (job.office) offices.push(job.office);
-        const extras = job.additionalOffices?.office;
-        if (Array.isArray(extras)) {
-            offices.push(...extras);
-        } else if (typeof extras === 'string' && extras) {
-            offices.push(extras);
-        }
-        return offices;
-    },
+    ...createCompanyPages({
+        companies: companyTargets,
+        readCompany: readPersonioFeed,
+        delayMilliseconds: COMPANY_DELAY_MILLISECONDS,
+    }),
 
     // ─── Field extractors ─────────────────────────────────────────────────
     extractJobID(job) {
