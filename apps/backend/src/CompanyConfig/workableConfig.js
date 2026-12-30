@@ -1,7 +1,5 @@
-﻿import fetch from 'node-fetch';
-import { StripHtml, SanitizeHtml } from '../utils.js';
-import { normalizeWorkplaceType, normalizeEmploymentType } from '../core/Locationprefilters.js';
-import { normalizeArray } from '../core/jobExtractor.js';
+import { sleep } from '../utils.js';
+import { requestBoard, assertJobList } from '../core/board-request-helpers.js';
 import { workableExtractors } from './workable-extractors.js';
 
 // ─── Pagination & Fetching ────────────────────────────────────────────────
@@ -14,8 +12,9 @@ import { workableExtractors } from './workable-extractors.js';
 // ───────────────────────────────────────────────────────────────────────────
 
 const API_BASE = 'https://jobs.workable.com/api/v1/jobs';
-const PAGE_SIZE = 40;
-const MAX_PAGES = 20; 
+const MAX_PAGES = 20;
+const PAGE_DELAY_MILLISECONDS = 500;
+const REQUEST_TIMEOUT_MILLISECONDS = 20_000;
 
 // Indian cities for location filtering
 const INDIAN_CITIES = [
@@ -48,108 +47,48 @@ function hasIndiaLocation(job) {
     return false;
 }
 
+const REQUEST_HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    'Accept': 'application/json',
+};
+
+// Where the current run has got to. Offset 0 always starts a new search, so a
+// token left over from yesterday, or from a run that failed, is never reused.
+const searchPosition = { nextPageToken: null, pagesRead: 0 };
+
+async function fetchSearchPage(pageIndex) {
+    if (pageIndex > 0) await sleep(PAGE_DELAY_MILLISECONDS);
+    const pageToken = pageIndex === 0 ? null : searchPosition.nextPageToken;
+    // Cleared before the request: if it fails there is no token to continue from,
+    // and getTotal ends the run instead of restarting the search.
+    searchPosition.nextPageToken = null;
+    searchPosition.pagesRead = pageIndex + 1;
+
+    const parameters = new URLSearchParams({ location: 'India' });
+    if (pageToken) parameters.set('pageToken', pageToken);
+    const searchPage = await requestBoard(`${API_BASE}?${parameters}`, {
+        headers: REQUEST_HEADERS,
+        timeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS,
+    });
+    const jobs = assertJobList(searchPage?.jobs, 'jobs');
+    if (jobs.length > 0) searchPosition.nextPageToken = searchPage.nextPageToken || null;
+
+    // Double-check India location (the API's location filter is fuzzy)
+    const indiaJobs = jobs.filter(hasIndiaLocation);
+    console.log(`[Workable] Page ${pageIndex + 1}: ${indiaJobs.length} India jobs (${jobs.length} raw)`);
+    return { jobs: indiaJobs, readError: null };
+}
+
 export const workableConfig = {
     siteName: 'Workable Jobs',
-    limit: 20,
-    _allJobsQueue: [],
-    _initialized: false,
     needsDescriptionScraping: false, // description comes from the API response
 
-    // ─── Pre-fetch phase: paginate the India search API ───────────────────
-    async initialize() {
-        if (this._initialized) return;
-
-        this._allJobsQueue = [];
-
-        console.log(`[Workable] Fetching India jobs from jobs.workable.com API...`);
-
-        let pageToken = null;
-        let totalFetched = 0;
-        let pageCount = 0;
-
-        try {
-            do {
-                const params = new URLSearchParams({
-                    location: 'India',
-                   
-                });
-                if (pageToken) params.set('pageToken', pageToken);
-
-                const url = `${API_BASE}?${params.toString()}`;
-
-                const controller = new AbortController();
-                const timeout = setTimeout(() => controller.abort(), 20000);
-
-                const res = await fetch(url, {
-                    headers: {
-                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-                        'Accept': 'application/json',
-                    },
-                    signal: controller.signal,
-                });
-                clearTimeout(timeout);
-
-                if (!res.ok) {
-                    console.log(`[Workable] ⚠️ API returned HTTP ${res.status} — stopping pagination`);
-                    break;
-                }
-
-                const data = await res.json();
-                const jobs = data.jobs || [];
-
-                if (jobs.length === 0) break;
-
-                // Double-check India location (the API's location filter is fuzzy)
-                const indiaJobs = jobs.filter(hasIndiaLocation);
-                this._allJobsQueue.push(...indiaJobs);
-                totalFetched += indiaJobs.length;
-                pageCount++;
-                pageToken = data.nextPageToken || null;
-
-                console.log(`[Workable] Page ${pageCount}: ${indiaJobs.length} India jobs (${jobs.length} raw, ${totalFetched} total so far)`);
-
-                // Polite delay between pages
-                if (pageToken) {
-                    await new Promise(r => setTimeout(r, 500));
-                }
-
-            } while (pageToken && pageCount < MAX_PAGES);
-
-        } catch (err) {
-            console.log(`[Workable] ⚠️ Fetch error: ${err.message}`);
-        }
-
-        console.log(`[Workable] ✅ Done: ${totalFetched} India jobs queued from ${pageCount} page(s)`);
-
-        // Log jobs grouped by company
-        if (this._allJobsQueue.length > 0) {
-            const companyCounts = {};
-            for (const job of this._allJobsQueue) {
-                const comp = job.company?.title || 'Unknown';
-                companyCounts[comp] = (companyCounts[comp] || 0) + 1;
-            }
-
-            const companies = Object.entries(companyCounts).sort((a, b) => b[1] - a[1]);
-            for (let i = 0; i < Math.min(companies.length, 20); i++) {
-                console.log(`[Workable] ✅ ${companies[i][0]}: ${companies[i][1]} jobs in India`);
-            }
-            if (companies.length > 20) {
-                console.log(`[Workable] ... and ${companies.length - 20} more companies.`);
-            }
-        }
-
-        this._initialized = true;
-    },
-
-    // ─── Called by scraperEngine ───────────────────────────────────────────
-    async fetchPage(offset, limit) {
-        if (!this._initialized) await this.initialize();
-        const jobs = this._allJobsQueue.slice(offset, offset + limit);
-        return { jobs, total: this._allJobsQueue.length };
-    },
-
-    getJobs(data) { return data.jobs || []; },
-    getTotal(data) { return data.total || 0; },
+    // One engine page = one page of the search, saved before the next is requested.
+    limit: 1,
+    ignoreLengthCheck: true,
+    getTotal: () => Math.min(searchPosition.pagesRead + (searchPosition.nextPageToken ? 1 : 0), MAX_PAGES),
+    fetchPage: fetchSearchPage,
+    getJobs: (searchPage) => searchPage.jobs,
 
     // ─── Field extractors ─────────────────────────────────────────────────
     // The jobs.workable.com API returns objects with this shape:
