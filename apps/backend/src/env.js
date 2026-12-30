@@ -139,7 +139,7 @@ export const GROQ_SEEKER_MODELS = process.env.GROQ_SEEKER_MODELS
 // Each operation can be disabled independently without touching keys. Only the
 // scraper defaults OFF — it is the bursty, lowest-value consumer of quota, so
 // it must be opted into. Everything else defaults ON (backward compat).
-export const SCRAPER_JD_EXTRACTION_ENABLED = process.env.SCRAPER_JD_EXTRACTION_ENABLED === 'false';
+export const SCRAPER_JD_EXTRACTION_ENABLED = process.env.SCRAPER_JD_EXTRACTION_ENABLED === 'true';
 export const EMPLOYER_JD_EXTRACTION_ENABLED = process.env.EMPLOYER_JD_EXTRACTION_ENABLED !== 'false';
 export const EMPLOYER_SCORING_ENABLED = process.env.EMPLOYER_SCORING_ENABLED !== 'false';
 export const SEEKER_AI_ENABLED = process.env.SEEKER_AI_ENABLED !== 'false';

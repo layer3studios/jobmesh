@@ -1,4 +1,5 @@
 import './../_helpers/test-db.js';
+import '../_helpers/enable-scraper-extraction.js'; // before any src import: env.js reads flags once
 import { test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { ObjectId } from 'mongodb';

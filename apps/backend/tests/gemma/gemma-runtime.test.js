@@ -3,6 +3,7 @@
 // the empty-scraper-pool fallback (C9), back-compat aliases (C8b/C8c), quota
 // independence, and the boot log wording (C10). No DB, no HTTP.
 
+import '../_helpers/enable-scraper-extraction.js'; // before any src import: env.js reads flags once
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
