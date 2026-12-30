@@ -97,6 +97,11 @@ import { corsMiddleware } from './middleware/cors-middleware.js';
 /** Mount the whole API onto an Express app. Called once, from server.js. */
 export function registerRoutes(app) {
   // ─── Middleware ───────────────────────────────────────────────────
+  // req.ip is the visitor that nginx names in X-Forwarded-For. Only nginx and the
+  // frontend server, both on this machine, are believed: Express reads the header from
+  // the right and stops at the first address that is not local, so a value the visitor
+  // sent is never reached. What nginx must send: apps/nginx/README.md.
+  app.set('trust proxy', 'loopback');
   app.use(createMcpRouter()); // before CORS: it checks origins and tokens itself
   app.use(corsMiddleware);
   // Svix signs the EXACT request bytes, so this one path takes the raw buffer.
