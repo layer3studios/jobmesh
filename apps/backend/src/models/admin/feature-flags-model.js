@@ -31,6 +31,8 @@ export const FEATURE_FLAGS = Object.freeze({
   // opted into: a posting set to close on its deadline, a company with a stale limit.
   postingDeadlineCronEnabled: true,
   autoArchiveCronEnabled: true,
+  // Job alerts and reminders to seekers. They only go to people who turned them on.
+  userEmailsEnabled: true,
   // Fails CLOSED: this task permanently deletes personal data. An unreadable flag
   // must never start it.
   erasureCronEnabled: false,

@@ -23,6 +23,7 @@ import { ensureLogoDirectory } from './services/employer/logo-storage-service.js
 import { ensureAvatarDirectory } from './services/employer/avatar-storage-service.js';
 import { ensureCulturePhotoDirectory } from './services/employer/culture-photo-storage-service.js';
 import { ensureResumeParseJobIndexes } from './models/seeker/resume-parse-job-model.js';
+import { ensureSeekerFeatureIndexes } from './models/seeker/seeker-feature-indexes.js';
 import { ensureTmpDirectory } from './services/seeker/resume-tmp-storage.js';
 import { ensureSeekerResumeDirectory } from './services/seeker/seeker-resume-storage.js';
 import { ensureResumeScoreJobIndexes } from './models/public/resume-score-job-model.js';
@@ -88,6 +89,7 @@ export async function runBootSequence() {
     await ensureResumeFileIndexes();
     await ensureResumeScoreIndexes();
     await ensureResumeParseJobIndexes();
+    await ensureSeekerFeatureIndexes();
     await ensureInterviewIndexes();
     await ensureInterviewTimeIndexes();
     ensureResumeDirectory();
