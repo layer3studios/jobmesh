@@ -25,14 +25,14 @@ export const isScraperRunning = () => isScraping;
 /**
  * Phase 1: scrape + clean up every site.
  * Each site also emits one scrape_runs row. The recording is fire-and-forget
- * (recordScrapeRun swallows its own errors) and a site error is re-thrown
- * unchanged after being recorded, so the loop's control flow is untouched.
+ * (recordScrapeRun swallows its own errors). A site that fails is recorded and
+ * the loop moves on: one broken source must not cost the others their scrape.
  */
-async function fetchAllSites(existingIDsMap, runId) {
+export async function fetchAllSites(existingIDsMap, runId, siteConfigs = SITES_CONFIG) {
   const allNewJobs = []; // JobIDs only, and only while the parse phase is enabled
   let totalNewJobCount = 0;
 
-  for (const siteConfig of SITES_CONFIG) {
+  for (const siteConfig of siteConfigs) {
     if (!siteConfig?.siteName) continue;
 
     const startedAt = new Date();
@@ -79,7 +79,7 @@ async function fetchAllSites(existingIDsMap, runId) {
         scrapedSuccessfully: false,
         errorMessage: err?.message ?? String(err),
       });
-      throw err;
+      console.error(`[${siteConfig.siteName}] failed, moving on to the next source: ${err?.message ?? err}`);
     }
   }
 
