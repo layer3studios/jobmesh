@@ -7,6 +7,10 @@ import { ensureUserEmailIndexes } from './user-email-model.js';
 import { ensureUserEmailItemIndexes } from './user-email-item-model.js';
 import { ensureUserEmailQuotaIndexes } from './user-email-quota-model.js';
 import { ensureEmailPreferenceIndexes } from './email-preferences-model.js';
+import { ensureAiTaskIndexes } from './ai-task-model.js';
+import { ensureApplicationTrackerIndexes } from './application-tracker-model.js';
+import { ensureDailyUsageIndexes } from './daily-usage-model.js';
+import { ensureSavedAnswerIndexes } from './saved-answer-model.js';
 
 export async function ensureSeekerFeatureIndexes() {
   await ensureJobAlertIndexes();
@@ -14,4 +18,8 @@ export async function ensureSeekerFeatureIndexes() {
   await ensureUserEmailItemIndexes();
   await ensureUserEmailQuotaIndexes();
   await ensureEmailPreferenceIndexes();
+  await ensureAiTaskIndexes();
+  await ensureApplicationTrackerIndexes();
+  await ensureDailyUsageIndexes();
+  await ensureSavedAnswerIndexes();
 }

@@ -11,6 +11,7 @@ import { USER_EMAIL_DAILY_CAP } from '../../../env-email.js';
 import { isFeatureEnabled as defaultIsFeatureEnabled } from '../../../models/admin/feature-flags-model.js';
 import { countQueuedUserEmails, markStuckUserEmails } from '../../../models/seeker/user-email-model.js';
 import { countRemainingDailySends } from '../../../models/seeker/user-email-quota-model.js';
+import { getTrackingByJobId } from '../../../models/seeker/application-tracker-model.js';
 import { getEmailClient } from '../../email/email-client.js';
 import { sweepDueAlerts } from '../alerts/alert-sweep-service.js';
 import { sweepDueReminders } from './reminder-sweep-service.js';
@@ -28,7 +29,7 @@ export async function runUserEmailSweep({ now = new Date() } = {}, {
   isFeatureEnabled = defaultIsFeatureEnabled,
   isEmailConfigured = () => EMAIL_ENABLED && Boolean(getEmailClient()),
   dailyCap = USER_EMAIL_DAILY_CAP,
-  loadTracking,
+  loadTracking = getTrackingByJobId,
   ...senderDependencies
 } = {}) {
   if (!(await isFeatureEnabled(USER_EMAIL_FLAG_NAME))) return { skipped: 'FLAG_OFF' };

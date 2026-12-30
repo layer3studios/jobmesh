@@ -24,6 +24,7 @@ import {
   reconcileAssignmentFiles, collectReferencedStagingPaths,
 } from './services/public/assignment-file-reconciler.js';
 import { startResumeParseWorker } from './services/seeker/resume-parse-worker.js';
+import { startAiTaskWorker } from './services/seeker/ai/ai-task-worker.js';
 import { startUserEmailWorker } from './services/seeker/user-email/user-email-worker.js';
 import { ensureResumeScoreJobIndexes } from './models/public/resume-score-job-model.js';
 import { startScoreWorker } from './services/public/resume-score-worker.js';
@@ -80,6 +81,7 @@ const server = app.listen(PORT, async () => {
     startInterviewReminderWorker();
     startIndexingWorker();
     startUserEmailWorker();
+    await startAiTaskWorker();
 
     console.log(`[server] listening on http://localhost:${PORT}`);
 

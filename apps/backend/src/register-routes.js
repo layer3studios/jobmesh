@@ -34,6 +34,8 @@ import { createResendWebhookRouter } from './api/public/resend-webhook-route.js'
 import { createSesWebhookRouter } from './api/public/ses-webhook-route.js';
 import { createEmailUnsubscribeRouter } from './api/public/email-unsubscribe-routes.js';
 import seekerAlertRouter from './api/seeker/seeker-alert-routes.js';
+import seekerCareerRouter from './api/seeker/seeker-career-routes.js';
+import { savedAnswerRouter, trackerRouter } from './api/seeker/seeker-tracker-routes.js';
 import { createSeoRouter } from './api/admin/seo-routes.js';
 import { createBlogAdminRouter } from './api/admin/blog-routes.js';
 import { createPublicBlogRouter } from './api/public/public-blog-routes.js';
@@ -157,6 +159,9 @@ export function registerRoutes(app) {
   app.use('/api/seeker/profile', requireSeeker, seekerProfileRouter);
   app.use('/api/seeker/market', requireSeeker, seekerMarketRouter);
   app.use('/api/seeker/alerts', requireSeeker, seekerAlertRouter);
+  app.use('/api/seeker/career', requireSeeker, seekerCareerRouter);
+  app.use('/api/seeker/tracker', requireSeeker, trackerRouter);
+  app.use('/api/seeker/saved-answers', requireSeeker, savedAnswerRouter);
   app.use('/api/employer/auth', createEmployerAuthRouter());
   app.use('/api/employer/company', requireEmployer, employerCulturePhotoRouter);
   app.use('/api/employer/company', requireEmployer, employerCompanyRouter);

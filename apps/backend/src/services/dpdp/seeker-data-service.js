@@ -12,10 +12,14 @@ const SEEKER_COLLECTIONS = Object.freeze([
   { name: 'job_alerts', exportKey: 'jobAlerts' },
   { name: 'user_emails', exportKey: 'alertAndReminderEmails' },
   { name: 'user_email_items', exportKey: 'itemsAlreadyEmailed' },
+  { name: 'application_tracker', exportKey: 'applicationTracker' },
+  { name: 'saved_answers', exportKey: 'savedAnswers' },
+  { name: 'seeker_ai_tasks', exportKey: 'aiRequests' },
+  { name: 'seeker_daily_usage', exportKey: 'dailyUsage' },
 ]);
 
 /** Fields these features added to the user document. */
-const USER_FIELDS = Object.freeze(['emailPreferences']);
+const USER_FIELDS = Object.freeze(['emailPreferences', 'workCountryCodes']);
 
 /** What the export shows from the user document. Files and login ids stay out. */
 const EXPORTED_USER_FIELDS = Object.freeze([
@@ -24,7 +28,7 @@ const EXPORTED_USER_FIELDS = Object.freeze([
 ]);
 
 /** Bookkeeping ids mean nothing to the person reading their export. */
-function toExportRow({ _id, userId, queryKey, uniqueKey, ...row }) {
+function toExportRow({ _id, userId, queryKey, uniqueKey, cacheKey, ...row }) {
   return row;
 }
 
