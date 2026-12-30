@@ -10,6 +10,7 @@ import {
   dropSeekerCollections, insertSeeker, insertJob, cookieFor, buildSeekerApp,
 } from '../_helpers/seeker-fixtures.js';
 import alertRouter from '../../src/api/seeker/seeker-alert-routes.js';
+import { registerRoutes } from '../../src/register-routes.js';
 import { createEmailUnsubscribeRouter } from '../../src/api/public/email-unsubscribe-routes.js';
 import { createUnsubscribeToken } from '../../src/services/email/unsubscribe-token-helpers.js';
 import { getAlertForUser } from '../../src/models/seeker/job-alert-model.js';
@@ -109,6 +110,18 @@ test('opening the link changes nothing; pressing the button, or Gmail\'s, unsubs
     .type('form').send('List-Unsubscribe=One-Click');
   assert.equal(oneClick.status, 200);
   assert.equal(await isEnabled(), false);
+});
+
+test('the page\'s button works through the whole app, CORS included', async () => {
+  const user = await insertSeeker();
+  const wholeApp = express();
+  registerRoutes(wholeApp);
+  const token = createUnsubscribeToken({ userId: user._id, scope: 'all' });
+  const page = await request(wholeApp).get('/api/public/email/unsubscribe').query({ token });
+  assert.equal(page.headers['referrer-policy'], 'same-origin'); // "no-referrer" would send Origin: null
+  const pressed = await request(wholeApp).post('/api/public/email/unsubscribe').query({ token })
+    .set('Origin', 'https://api.jobmesh.in').type('form').send('');
+  assert.equal(pressed.status, 200);
 });
 
 test('a forged or edited link does nothing', async () => {

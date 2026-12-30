@@ -40,7 +40,9 @@ function renderPage({ heading, message, hasConfirmButton = false }) {
 function sendPage(res, status, page) {
   res.status(status)
     .set('Cache-Control', 'no-store')
-    .set('Referrer-Policy', 'no-referrer') // the token is in this page's address
+    // The token is in this page's address, so other sites must not see it. Not
+    // "no-referrer": that makes the button's POST send "Origin: null", which CORS refuses.
+    .set('Referrer-Policy', 'same-origin')
     .type('html')
     .send(renderPage(page));
 }
