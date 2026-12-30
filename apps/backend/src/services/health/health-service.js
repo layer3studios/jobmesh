@@ -4,13 +4,18 @@
 // down, so a failing dependency degrades the report rather than throwing.
 
 import { readFile } from 'node:fs/promises';
-import { connectToDb, col } from '../../Db/connection.js';
+import { connectToDb } from '../../Db/connection.js';
+import { findScrapeRuns } from '../../models/admin/scrape-run-model.js';
 import {
   RESEND_API_KEY, GEMMA_API_KEYS, EMPLOYER_AI_MODELS, NODE_ENV,
 } from '../../env.js';
 
 /** Hard ceiling per probe. Nginx gives /api/health a 5s read timeout (§6). */
 export const HEALTH_PROBE_TIMEOUT_MS = 2000;
+
+/** The scrape is daily; two spare hours cover a day that starts late or runs long. */
+const SCRAPER_RECENT_HOURS = 26;
+const MILLISECONDS_PER_HOUR = 3_600_000;
 
 /** Resolve to `fallback` rather than reject when `promise` outruns the budget. */
 async function withTimeout(promise, fallback, timeoutMs = HEALTH_PROBE_TIMEOUT_MS) {
@@ -59,19 +64,19 @@ export function checkAi() {
     : { status: 'not_configured', modelCount: 0 };
 }
 
-/** Most recent scraped job stands in for "when did the scraper last succeed". */
-export async function checkScraper() {
+/**
+ * Whether the daily scrape is happening, judged by its own run history. A source
+ * writes its row when it finishes, so the newest row is the last sign of life.
+ * Jobs in the database prove nothing: they stay there after scraping stops.
+ */
+export async function checkScraper(now = new Date()) {
   return withTimeout(
     (async () => {
-      const jobs = await col('jobs');
-      const [newest] = await jobs
-        .find({}, { projection: { createdAt: 1 }, sort: { createdAt: -1 }, limit: 1 })
-        .toArray();
-      const lastRunAt = newest?.createdAt ?? null;
-      return {
-        status: lastRunAt ? 'running' : 'idle',
-        lastRunAt: lastRunAt instanceof Date ? lastRunAt.toISOString() : lastRunAt,
-      };
+      const [lastRun] = await findScrapeRuns({ limit: 1 });
+      const lastRunAt = lastRun?.finishedAt ?? null;
+      const isRecent = lastRunAt !== null
+        && now.getTime() - lastRunAt.getTime() <= SCRAPER_RECENT_HOURS * MILLISECONDS_PER_HOUR;
+      return { status: isRecent ? 'running' : 'idle', lastRunAt: lastRunAt?.toISOString() ?? null };
     })(),
     { status: 'unknown', lastRunAt: null },
   );
