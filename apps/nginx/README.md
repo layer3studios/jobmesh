@@ -24,6 +24,44 @@ matching route group.
 > upstream address would make every audience look like the seeker site to the
 > middleware, silently collapsing the whole routing scheme.
 
+## The visitor's address (required)
+
+The backend counts rate limits per visitor and stores the address as consent evidence.
+It knows visitors only through these headers, so the live config must send them:
+
+| Server block | Must send | Used by |
+|---|---|---|
+| `api.jobmesh.in`, in **every** `location` that proxies | `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` | Express, as the visitor's address |
+| `jobmesh.in`, `hire.`, `admin.`, `apply.`, `health.` | `proxy_set_header X-Real-IP $remote_addr;` | Next, which passes it on when it calls the API for a visitor |
+
+`jobmesh.conf` in this folder already sends both. Three rules:
+
+- `X-Real-IP` must be exactly `$remote_addr`, never a value taken from the request.
+- A `location` that has any `proxy_set_header` of its own inherits none from the level
+  above, so repeat the line in each one.
+- Both upstreams must stay on this machine (`127.0.0.1`). Express believes the header only
+  from a local connection. If nginx moves to another machine, change `trust proxy` in
+  `apps/backend/src/register-routes.js`.
+
+A visitor can send their own `X-Forwarded-For`. It is harmless: nginx adds the real address
+after it, and Express reads from the right.
+
+If a CDN such as Cloudflare is ever put in front, `$remote_addr` becomes the CDN. Set
+`real_ip_header` and `set_real_ip_from` (with the CDN's published ranges) first.
+
+**Check the live server:**
+
+```bash
+sudo nginx -T | grep -nE "server_name|location|X-Forwarded-For|X-Real-IP"
+
+# The number must keep falling, also with the faked header:
+curl -si https://api.jobmesh.in/api/public/interviews/check | grep -i ratelimit-remaining
+curl -si -H 'X-Forwarded-For: 198.51.100.1' https://api.jobmesh.in/api/public/interviews/check | grep -i ratelimit-remaining
+```
+
+Then run the first `curl` from another network, such as a phone. It must start again near 59.
+If it continues the same count, the header is missing and all visitors share one limit.
+
 ## Install
 
 ```bash
@@ -127,4 +165,5 @@ security group allow only 80/443 from the internet.
 | API calls fail with a CORS error | Origin not matched by `server.js`; check `CORS_ALLOWED_ORIGINS` |
 | Logged in on `jobmesh.in`, logged out on `hire.` | `COOKIE_DOMAIN` unset in the backend `.env` |
 | `ERR_TOO_MANY_REDIRECTS` on `www` | Both the HTTP and HTTPS `www` blocks missing/duplicated |
+| "Too many requests" for visitors who did nothing | `X-Forwarded-For` or `X-Real-IP` not sent (see above) |
 | Unknown subdomain reaches a real audience | `default_server` block removed, or `sites-enabled/default` still linked |

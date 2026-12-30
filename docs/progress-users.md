@@ -50,10 +50,29 @@ All are explained in `apps/backend/.env.example`.
 - Apps register themselves (dynamic client registration). Client ID metadata documents are not supported yet; Claude and ChatGPT do not need them.
 - MCP answers leave out notes, contact details and resume text.
 
-## Known limits
+## Account erasure
 
-- `trust proxy` is not set in `server.js`. Behind a proxy every visitor has the same address, so limits per address are shared by all of them.
-- The existing erasure flow does not delete the `users` document itself. This branch did not change that.
+Flow: the user asks on the privacy page → a `rights_requests` row, due in 90 days → the nightly job (03:00, only while the flag `erasureCronEnabled` is on; it is off by default) or the admin's "Process" button → `fulfillErasureRequest`.
+
+- **There is no waiting period in the code, and this was not changed.** The 90 days are the legal deadline. With the flag on, the job handles every open request the same night. The admin button works even when the flag is off.
+- Deleted: the `users` record, its photo and resume files, every seeker collection, connected apps, and the GitHub, LeetCode and recommendation caches.
+- Anonymised at every employer the person applied to: contact, application, answers, resume, notes, interview phone and feedback, submitted assignment, AI explanation. Dates, stages and scores stay.
+- Kept without the person: that each consent and request existed, and when. The email log keeps its counts.
+- Kept as it is: `audit_log` (append-only by design; holds the user id and the IP address of each consent and request, deleted after 2 years), and an open grievance, because someone still has to answer it.
+- Sessions: every signed-in request checks that the account exists, so all devices are signed out at once. Signing in again with Google makes a new, empty account.
+- Emails: queued ones are deleted, and nothing can be sent to the placeholder address of an erased candidate.
+- `tests/services/seeker/account-erasure.test.js` puts a person in every collection, erases them, and searches the whole test database for them. Add new collections there.
+
+Not covered, needs a decision:
+
+- Requests marked fulfilled before this change still have their account. They are not touched, because the person may have kept using it. Find them with `rights_requests: { requestType: 'erasure', status: 'fulfilled', contactEmail: { $ne: null } }`.
+- The privacy notice says the audit log is kept 7 years; the code deletes it after 2.
+- PostHog (analytics) and database backups are outside this code.
+
+## Visitor addresses
+
+- `trust proxy` is `loopback`: only nginx and the frontend server, both on the same machine, may name a visitor. What the live nginx must send, and how to check it: `apps/nginx/README.md`, "The visitor's address".
+- The frontend server passes the visitor on for the interview booking page, the only page it renders through a route with a limit per visitor. Browsers call the API directly. Other server-side reads have no such limit, and many are cached for everyone.
 
 ## Merging
 
@@ -84,3 +103,5 @@ All runs: local database `jobmesh_users_test`, each on a clean copy of the commi
 | After B6 and the job facts | cb59986 | 1733 | 15 | none |
 
 The first run had 1652 tests. The 15 are the 14 that already failed on dev, plus `leetcode-username-validation.test.js`. That one only fails with `--test-force-exit` (Node crashes while exiting) and passes without it.
+
+Later fixes (erasure and visitor addresses, 2026-12-30): only the tests of the changed files were run, about 210, because the laptop was short of memory. The one failure, `admin-analytics-routes.test.js`, already failed on dev. The full suite has not been run on them.
