@@ -16,6 +16,7 @@ import { loadAllExistingIDs, expireStaleJobs, expireUnseenJobs } from '../Db/job
 import { scrapeSite } from '../core/scraperEngine.js';
 import { runParsePhase } from './scraper-parse-phase.js';
 import { newRunId, recordScrapeRun } from '../models/admin/scrape-run-model.js';
+import { alertOnQuietSources } from '../services/admin/quiet-source-alert-service.js';
 
 const MAXIMUM_NAMED_BOARDS = 5;
 
@@ -107,6 +108,9 @@ export async function runScraper() {
 
     const { allNewJobs, totalNewJobCount } = await fetchAllSites(existingIDsMap, newRunId());
     console.log(`[scraper] fetched ${totalNewJobCount} new jobs across all sites`);
+
+    // Before parsing, which can take hours. Never throws.
+    await alertOnQuietSources(SITES_CONFIG.map((siteConfig) => siteConfig.siteName));
 
     await runParsePhase(allNewJobs);
 

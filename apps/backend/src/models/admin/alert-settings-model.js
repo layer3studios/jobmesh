@@ -110,4 +110,21 @@ export async function markAlertSent(now = new Date()) {
   await collection.updateOne({ _id: CONFIG_ID }, { $set: { lastAlertSentAt: now } }, { upsert: true });
 }
 
+/**
+ * When each quiet source was last alerted on, by site name. Kept apart from
+ * lastAlertSentAt so a scraper alert never silences an AI budget alert.
+ */
+export async function getSourceAlertTimes() {
+  const collection = await settingsCol();
+  const doc = await collection.findOne({ _id: CONFIG_ID }, { projection: { sourceAlertsSentAt: 1 } });
+  return doc?.sourceAlertsSentAt ?? {};
+}
+
+/** Start the cooldown for these sources. */
+export async function markSourceAlertsSent(siteNames, now = new Date()) {
+  const collection = await settingsCol();
+  const stamps = Object.fromEntries(siteNames.map((siteName) => [`sourceAlertsSentAt.${siteName}`, now]));
+  await collection.updateOne({ _id: CONFIG_ID }, { $set: stamps }, { upsert: true });
+}
+
 export default getAlertSettings;
