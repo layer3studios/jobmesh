@@ -91,6 +91,7 @@ test('missing job facts read as unknown, never as a yes or a no', () => {
   assert.equal(readOffersVisa({ visaSponsorship: 'unknown' }), null);
   assert.equal(readOffersVisa({ visaSponsorship: 'no' }), false);
   assert.equal(readClosesAt({ closesAt: 'soon' }), null);
+  assert.equal(readClosesAt({ applicationDeadline: new Date(0) }).getTime(), 0); // set by an employer
   assert.equal(toCountryCode('India'), 'IN');
 });
 

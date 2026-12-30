@@ -16,6 +16,8 @@ const FACT_FIELDS = Object.freeze([
   'places', 'countryCode', 'workMode', 'applyScope', 'applyCountryCodes', 'applyQuote',
   'visaSponsorship', 'visaSponsorshipQuote', 'entryLevel', 'opportunityType',
 ]);
+/** What an employer sets on a job posted here. */
+const POSTED_DEADLINE_FIELD = 'applicationDeadline';
 /** Not stored by the pipeline yet. Rename them here if it picks other names. */
 const CLOSES_AT_FIELD = 'closesAt';
 const HIRING_EMAIL_FIELD = 'hiringEmail';
@@ -26,7 +28,7 @@ const countryOfLocation = (location) => targetCountries.countryOf(location, ALL_
 
 /** Projection covering every fact, for callers that load only what they need. */
 export const JOB_FACTS_PROJECTION = Object.freeze(Object.fromEntries([
-  ...FACT_FIELDS, CLOSES_AT_FIELD, HIRING_EMAIL_FIELD,
+  ...FACT_FIELDS, POSTED_DEADLINE_FIELD, CLOSES_AT_FIELD, HIRING_EMAIL_FIELD,
   'Location', 'AllLocations', 'WorkplaceType', 'IsRemote', 'ContractType', 'isEntryLevel', 'JobTitle',
   'autoTags',
 ].map((field) => [field, 1])));
@@ -74,7 +76,7 @@ export function readOpportunityType(job) {
 
 /** Closing date as a Date, or null. */
 export function readClosesAt(job) {
-  const value = job?.[CLOSES_AT_FIELD];
+  const value = job?.[CLOSES_AT_FIELD] ?? job?.[POSTED_DEADLINE_FIELD];
   const date = value ? new Date(value) : null;
   return date && !Number.isNaN(date.getTime()) ? date : null;
 }

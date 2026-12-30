@@ -19,6 +19,12 @@ const statusOf = (jobFields, countryCodes = ['IN'], profile = PROFILE) => {
   return Object.fromEntries(checks.map((check) => [check.type, check.status]));
 };
 
+test('scraped and employer-posted jobs both say whether they are open', () => {
+  const isOpen = (fields) => toJobSummary({ _id: '1', ...fields }).isOpen;
+  assert.deepEqual([isOpen({ Status: 'active' }), isOpen({ Status: 'expired' })], [true, false]);
+  assert.deepEqual([isOpen({ status: 'active' }), isOpen({ status: 'closed' })], [true, false]);
+});
+
 test('country and visa: blocked only when the job itself says so', () => {
   assert.equal(statusOf({ countryCode: 'IN' }).country, 'ok');
   assert.equal(statusOf({ countryCode: 'IN' }).visa, 'ok');

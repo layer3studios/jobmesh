@@ -28,7 +28,7 @@ All new user data is in the privacy export and erasure (`services/dpdp/seeker-da
 
 ## Decisions
 
-- Job facts from the jobs session are read only in `services/shared/job-facts-adapter.js`. It reads the fields be/jobs documents in `api-jobs.md` (`places`, `applyScope`, `visaSponsorship`, `entryLevel` and so on) and falls back to the older fields. `closesAt` and `hiringEmail` are guesses until be/jobs stores them: rename the two constants there if it picks other names. Until then closing-soon reminders and published hiring emails find nothing.
+- Job facts from the jobs session are read only in `services/shared/job-facts-adapter.js`. It reads the fields be/jobs documents in `api-jobs.md` (`places`, `applyScope`, `visaSponsorship`, `entryLevel` and so on) and falls back to the older fields. `closesAt` and `hiringEmail` are guesses until be/jobs stores them: rename the two constants there if it picks other names. Until then closing-soon reminders have nothing to send (jobs posted by employers have a deadline, but they are not on the student board and cannot be saved there), and no published hiring email is found.
 - be/jobs renames the options of `buildJobsQuery`, which ignores names it does not know. Always search through `buildJobSearchQuery` in the adapter, which gives both spellings. `tests/services/seeker/job-search-filters.test.js` fails if a filter stops working.
 - `target-countries.js` is imported as a whole module, because be/jobs removes its `COUNTRIES` export.
 - The follow-up date restarts on every stage change, and only applies to `applied`, `screening` and `assessment`.
