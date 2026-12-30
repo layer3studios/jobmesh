@@ -47,7 +47,7 @@ async function closeJobs(query, shouldClose, expiredReason) {
     batch = [];
   };
 
-  const cursor = jobs.find(activeQuery, { projection: { JobID: 1, ApplicationURL: 1 } });
+  const cursor = jobs.find(activeQuery, { projection: { JobID: 1, ApplicationURL: 1, lastSeenAt: 1 } });
   for await (const savedJob of cursor) {
     if (!shouldClose(savedJob)) continue;
     batch.push(savedJob._id);
@@ -80,17 +80,35 @@ export async function expireUnseenJobs(siteName, seenJobIds, unreadBoards = []) 
 }
 
 /**
- * Fallback for a scrape that failed partway through: close that site's jobs not
- * refreshed in 7 days, rather than trusting a crawl we know was incomplete.
+ * Backstop for boards that keep failing: close jobs with no sign of life for 7
+ * days. A sign of life is a crawl that saw the job (lastSeenAt) or a validator
+ * check that found it open (livenessCheckedAt).
+ *
+ * Records written before lastSeenAt existed fall back to updatedAt. That date is
+ * when WE last wrote the document, so it is weak evidence, and it is not used
+ * for jobs whose board went unread in this run: one bad morning must not close
+ * everything older than a week.
+ *
+ * @param {string} siteName
+ * @param {object} [crawl]
+ * @param {Array} [crawl.unreadBoards] boards this run could not fully read
+ * @param {boolean} [crawl.isCutShort] the run broke off, so any board may be unread
  */
-export async function expireStaleJobs(siteName, unreadBoards = []) {
+export async function expireStaleJobs(siteName, { unreadBoards = [], isCutShort = false } = {}) {
   const staleBefore = new Date(Date.now() - STALE_AFTER_DAYS * MILLISECONDS_PER_DAY);
   const isOnUnreadBoard = createUnreadBoardCheck(unreadBoards);
   const closedCount = await closeJobs(
-    { sourceSite: siteName, updatedAt: { $lt: staleBefore } },
-    (savedJob) => !isOnUnreadBoard(savedJob),
+    {
+      sourceSite: siteName,
+      livenessCheckedAt: { $not: { $gte: staleBefore } },
+      $or: [
+        { lastSeenAt: { $lt: staleBefore } },
+        { lastSeenAt: null, updatedAt: { $lt: staleBefore } },
+      ],
+    },
+    (savedJob) => Boolean(savedJob.lastSeenAt) || !(isCutShort || isOnUnreadBoard(savedJob)),
     STALE_REASON,
   );
-  if (closedCount > 0) console.log(`[${siteName}] Expired ${closedCount} jobs not refreshed in 7 days.`);
+  if (closedCount > 0) console.log(`[${siteName}] Expired ${closedCount} jobs not seen in ${STALE_AFTER_DAYS} days.`);
   return closedCount;
 }

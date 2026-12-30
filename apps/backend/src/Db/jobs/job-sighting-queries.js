@@ -1,0 +1,57 @@
+// FILE: src/Db/jobs/job-sighting-queries.js
+// Recording that a crawl saw a job on its board.
+//
+// Known jobs are skipped by the processor and never rewritten, so without this
+// nothing on the document says it is still listed. `lastSeenAt` is that record,
+// and it is what the stale clean-up trusts.
+
+import { col } from '../connection.js';
+import { notifyIndexNow } from '../../services/seo/indexnow-client.js';
+
+const JOBS = 'jobs';
+const SIGHTING_BATCH_SIZE = 500;
+
+/**
+ * Re-open the expired jobs in this batch: being on the board is proof they are
+ * open. Admin-hidden jobs are left exactly as they are.
+ */
+async function reopenListedJobs(jobs, sightedJobs, seenAt) {
+  const expiredJobs = await jobs
+    .find({ ...sightedJobs, Status: 'expired', adminHiddenAt: null }, { projection: { _id: 1 } })
+    .toArray();
+  if (expiredJobs.length === 0) return 0;
+
+  const jobIds = expiredJobs.map((job) => job._id);
+  const result = await jobs.updateMany(
+    { _id: { $in: jobIds }, Status: 'expired', adminHiddenAt: null },
+    {
+      $set: { Status: 'active', resurrectedAt: seenAt },
+      $unset: { expiredAt: '', expiredReason: '' },
+    },
+  );
+  // The page goes from noindex back to a live job posting.
+  notifyIndexNow(jobIds.map((id) => `/jobs/${id}`));
+  return result.modifiedCount;
+}
+
+/**
+ * Stamp lastSeenAt on every job a page listed, and re-open the expired ones.
+ * Scoped by sourceSite, which native employer postings never have.
+ *
+ * @param {string} siteName
+ * @param {string[]} jobIds JobIDs seen on the page
+ * @returns {Promise<number>} jobs re-opened
+ */
+export async function recordJobSightings(siteName, jobIds, seenAt = new Date()) {
+  const jobs = await col(JOBS);
+  let reopenedCount = 0;
+  for (let start = 0; start < jobIds.length; start += SIGHTING_BATCH_SIZE) {
+    const sightedJobs = {
+      sourceSite: siteName, JobID: { $in: jobIds.slice(start, start + SIGHTING_BATCH_SIZE) },
+    };
+    await jobs.updateMany(sightedJobs, { $set: { lastSeenAt: seenAt } });
+    reopenedCount += await reopenListedJobs(jobs, sightedJobs, seenAt);
+  }
+  if (reopenedCount > 0) console.log(`[${siteName}] Re-opened ${reopenedCount} jobs that are listed again.`);
+  return reopenedCount;
+}

@@ -79,6 +79,7 @@ export async function saveJobs(rawJobs) {
             createdAt: now,
             updatedAt: now,
             scrapedAt: now,
+            lastSeenAt: now,
             // The feed's ordering key. A date sort advertises staleness: filter
             // to one skill and city, see that the newest match is three weeks
             // old, and a board with thousands of live jobs looks abandoned.

@@ -8,7 +8,7 @@
 import { initializeSession, fetchJobsPage } from './network.js';
 import { shouldContinuePaging } from './pagination.js';
 import { processJob } from './processor/index.js';
-import { saveJobs } from '../Db/jobs/index.js';
+import { saveJobs, recordJobSightings } from '../Db/jobs/index.js';
 import { sleep } from '../utils.js';
 
 const PROCESS_CONCURRENCY = 10;
@@ -23,13 +23,14 @@ function describeUnreadBoard(siteConfig, offset, reason) {
 }
 
 /** Map and filter one page. A job that cannot be processed fails alone. */
-async function processPage(jobs, siteConfig, { existingIDs, sessionHeaders, seenInRun }) {
+async function processPage(jobs, siteConfig, existingIDs, sessionHeaders) {
+  const seenOnPage = new Set();
   const processConcurrency = siteConfig.processConcurrency || PROCESS_CONCURRENCY;
   const newJobs = new Map();
   let processingError = null;
   for (let start = 0; start < jobs.length; start += processConcurrency) {
     const processed = await Promise.all(jobs.slice(start, start + processConcurrency).map(
-      (rawJob) => processJob(rawJob, siteConfig, existingIDs, sessionHeaders, seenInRun).catch((error) => {
+      (rawJob) => processJob(rawJob, siteConfig, existingIDs, sessionHeaders, seenOnPage).catch((error) => {
         processingError = `job could not be processed: ${error.message}`;
         return null;
       }),
@@ -38,7 +39,7 @@ async function processPage(jobs, siteConfig, { existingIDs, sessionHeaders, seen
       if (job?.JobID && !newJobs.has(job.JobID)) newJobs.set(job.JobID, job);
     }
   }
-  return { newJobs: [...newJobs.values()], processingError };
+  return { newJobs: [...newJobs.values()], seenOnPage, processingError };
 }
 
 /**
@@ -79,9 +80,9 @@ export async function scrapeSite(siteConfig, existingIDsMap, { shouldCollectNewJ
       if (offset === 0 && page && siteConfig.getTotal) totalJobs = siteConfig.getTotal(page);
 
       if (jobs.length > 0) {
-        const { newJobs, processingError } = await processPage(jobs, siteConfig, {
-          existingIDs, sessionHeaders, seenInRun: run.seenJobIds,
-        });
+        const { newJobs, seenOnPage, processingError } = await processPage(
+          jobs, siteConfig, existingIDs, sessionHeaders,
+        );
         readError ??= processingError;
         if (newJobs.length > 0) {
           console.log(`[${siteName}] saving ${newJobs.length} job(s)`);
@@ -90,6 +91,8 @@ export async function scrapeSite(siteConfig, existingIDsMap, { shouldCollectNewJ
           if (shouldCollectNewJobs) run.newJobs.push(...newJobs.map(({ JobID }) => ({ JobID })));
           newJobs.forEach((job) => existingIDs.add(job.JobID));
         }
+        await recordJobSightings(siteName, [...seenOnPage]);
+        seenOnPage.forEach((jobId) => run.seenJobIds.add(jobId));
         await sleep(INTER_PAGE_DELAY_MS);
       }
 

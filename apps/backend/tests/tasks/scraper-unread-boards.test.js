@@ -107,3 +107,17 @@ test('a Workable search that breaks off closes nothing, because any job could be
   });
   assert.deepEqual(statuses, { 'workable_job-1': 'active', 'workable_job-9': 'active' });
 });
+
+test('one bad morning does not close old records, which have never had a lastSeenAt', async () => {
+  const oldJobs = greenhouseJobs.map((job) => ({ ...job, updatedAt: new Date('2026-01-01') }));
+  const { statuses } = await scrapeOnce(greenhouseConfig, oldJobs, () => ({ status: 503 }));
+  assert.ok(Object.values(statuses).every((status) => status === 'active'));
+});
+
+test('a job closed by an earlier bad crawl re-opens when its board lists it again', async () => {
+  const closedJob = savedJob('Greenhouse Jobs', 'greenhouse_read_1', { Status: 'expired', expiredReason: 'not seen in crawl' });
+  const { statuses, run } = await scrapeOnce(greenhouseConfig, [closedJob], (request) => (
+    request.path.includes('/unread/') ? { status: 404 } : greenhouseBoard.respond([1], request)));
+  assert.equal(statuses.greenhouse_read_1, 'active');
+  assert.equal(run.newJobs, 0);
+});

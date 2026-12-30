@@ -31,11 +31,18 @@ function summariseUnreadBoards(unreadBoards, boardsRead) {
   return `${unreadBoards.length} of ${unreadBoards.length + boardsRead} boards not fully read: ${examples.join(', ')}`;
 }
 
-/** Close the jobs that left their board. Boards that were not read are left alone. */
-async function closeMissingJobs(siteName, { scrapedSuccessfully, seenJobIds, unreadBoards }) {
-  if (scrapedSuccessfully && seenJobIds.size > 0) return expireUnseenJobs(siteName, seenJobIds, unreadBoards);
-  console.log(`[${siteName}] scrape incomplete — 7-day fallback cleanup`);
-  return expireStaleJobs(siteName, unreadBoards);
+/**
+ * Close the jobs that left their board. Boards that were not read are left alone,
+ * apart from jobs nobody has seen for a week.
+ */
+async function closeMissingJobs(siteName, siteRun) {
+  const { scrapedSuccessfully, seenJobIds, unreadBoards, errorMessage } = siteRun;
+  const isComplete = scrapedSuccessfully && seenJobIds.size > 0;
+  const unseenCount = isComplete ? await expireUnseenJobs(siteName, seenJobIds, unreadBoards) : 0;
+  if (isComplete && unreadBoards.length === 0) return unseenCount;
+
+  console.log(`[${siteName}] scrape incomplete — checking for jobs not seen in 7 days`);
+  return unseenCount + await expireStaleJobs(siteName, { unreadBoards, isCutShort: Boolean(errorMessage) });
 }
 
 /**
