@@ -1,31 +1,10 @@
 import { companyIdentifiers } from './smartrecruiters-companies.js';
-import { smartRecruitersExtractors } from './smartrecruiters-extractors.js';
-import { StripHtml, sleep } from '../utils.js';
+import { smartRecruitersExtractors, assembleDescription } from './smartrecruiters-extractors.js';
+import { sleep } from '../utils.js';
 import { requestBoard, assertJobList } from '../core/board-request-helpers.js';
 import { createCompanyPages } from '../core/company-page-helpers.js';
 
 const BASE_URL = 'https://api.smartrecruiters.com/v1/companies';
-
-// ─── Description assembly ────────────────────────────────────────────────
-// SmartRecruiters splits descriptions into 4 named sections:
-//   companyDescription, jobDescription, qualifications, additionalInformation
-// We concatenate them with section headers preserved.
-function assembleDescription(sections, asHtml) {
-    if (!sections || typeof sections !== 'object') return '';
-    const order = ['companyDescription', 'jobDescription', 'qualifications', 'additionalInformation'];
-    const parts = [];
-    for (const key of order) {
-        const section = sections[key];
-        if (!section || !section.text) continue;
-        const title = section.title || key;
-        if (asHtml) {
-            parts.push(`<h3>${title}</h3>${section.text}`);
-        } else {
-            parts.push(`${title}\n${StripHtml(section.text)}`);
-        }
-    }
-    return parts.join(asHtml ? '\n' : '\n\n');
-}
 
 // country=in filters to India at the API level; language=en gates out non-English
 // postings before they reach the pipeline.
@@ -87,7 +66,7 @@ export const smartRecruitersConfig = {
         const posting = await requestBoard(`${postingsUrl(listedJob._companyId)}/${listedJob.id}`, REQUEST_OPTIONS);
         if (!posting) return null;
         return {
-            Description: assembleDescription(posting.jobAd?.sections, false),
+            Description: assembleDescription(posting.jobAd?.sections),
             ApplicationURL: posting.postingUrl || posting.applyUrl
                 || `https://jobs.smartrecruiters.com/${listedJob._companyId}/${listedJob.id}`,
             PostedDate: listedJob.releasedDate || posting.releasedDate || null,

@@ -2,6 +2,18 @@
 // Per-field readers for one SmartRecruiters posting. Split out of
 // smartRecruitersConfig.js (section 2).
 
+import { StripHtml } from '../utils.js';
+
+const DESCRIPTION_SECTIONS = ['companyDescription', 'jobDescription', 'qualifications', 'additionalInformation'];
+
+/** Join a posting's named description sections, keeping their headings. */
+export function assembleDescription(sections) {
+    return DESCRIPTION_SECTIONS
+        .filter((sectionName) => sections?.[sectionName]?.text)
+        .map((sectionName) => `${sections[sectionName].title || sectionName}\n${StripHtml(sections[sectionName].text)}`)
+        .join('\n\n');
+}
+
 const smartRecruitersExtractors = {
     // ─── Field extractors ─────────────────────────────────────────────────
     extractJobID(job) {
@@ -13,8 +25,7 @@ const smartRecruitersExtractors = {
     },
 
     extractCompany(job) {
-        const companyObj = job.company || job._detail?.company;
-        if (companyObj?.name) return companyObj.name;
+        if (job.company?.name) return job.company.name;
         return String(job._companyId || '')
             .replace(/([a-z])([A-Z])/g, '$1 $2')
             .split(/[-_]/)
@@ -27,22 +38,17 @@ const smartRecruitersExtractors = {
         return loc.fullLocation || [loc.city, loc.region, loc.country?.toUpperCase()].filter(Boolean).join(', ') || 'India';
     },
 
-    extractDescription(job) {
-        const sections = job._detail?.jobAd?.sections;
-        return assembleDescription(sections, false);
+    // The list carries neither of these; getDetails fills both for new jobs.
+    extractDescription() {
+        return '';
     },
 
-    extractDescriptionHtml(job) {
-        const sections = job._detail?.jobAd?.sections;
-        return SanitizeHtml(assembleDescription(sections, true));
-    },
-
-    extractURL(job) {
-        return job._detail?.postingUrl || job._detail?.applyUrl || null;
+    extractURL() {
+        return null;
     },
 
     extractPostedDate(job) {
-        return job.releasedDate || job._detail?.releasedDate || null;
+        return job.releasedDate || null;
     },
 };
 
