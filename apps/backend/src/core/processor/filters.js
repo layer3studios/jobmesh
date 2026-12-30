@@ -51,11 +51,12 @@ export function isSpamOrIrrelevant(title) {
  * allowed after them ("APIs", "SDE2").
  */
 const WHOLE_WORD_LENGTH = 4;
+const OTHER_WHOLE_WORDS = new Set(['intern']); // "International Sales" is not an internship
 const escapeForPattern = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const techRolePattern = new RegExp(TECH_ROLE_KEYWORDS.map((keyword) => {
   const word = keyword.trim();
   const pattern = escapeForPattern(word);
-  return word.length <= WHOLE_WORD_LENGTH ? `(?<![a-z0-9])${pattern}s?(?![a-z])` : pattern;
+  return word.length <= WHOLE_WORD_LENGTH || OTHER_WHOLE_WORDS.has(word) ? `(?<![a-z0-9])${pattern}s?(?![a-z])` : pattern;
 }).join('|'));
 
 /** Coarse tech-role gate. Used to drop non-tech listings before description fetch. */

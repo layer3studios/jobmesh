@@ -13,10 +13,10 @@ test('tech leads, architects, apprentices and working students are kept', () => 
 });
 
 test('short keywords count as whole words only', () => {
-  for (const title of ['SDE2', 'SDE-1', 'NodeJS Developer', 'Partner, APIs', 'Go Developer', 'QA Lead', 'SAP Consultant', '.NET Lead']) {
+  for (const title of ['SDE2', 'SDE-1', 'NodeJS Developer', 'Partner, APIs', 'Go Developer', 'QA Lead', 'SAP Consultant', '.NET Lead', 'Design Interns', 'Marketing Internship']) {
     assert.equal(isKept(title), true, title);
   }
-  for (const title of ['Account Executive, Enterprise', 'Director, Trust & Safety', 'Store Clerk, Chicago Downtown', 'Cashier']) {
+  for (const title of ['Account Executive, Enterprise', 'Director, Trust & Safety', 'Store Clerk, Chicago Downtown', 'Sales Agent (Miami International Airport)', 'Cashier']) {
     assert.equal(isKept(title), false, title);
   }
 });

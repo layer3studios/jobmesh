@@ -75,6 +75,8 @@ test('who can apply', () => {
   assert.deepEqual(scopeOf('Contact us to apply.'), ['unknown', ''], 'an office in Pune does not say who may apply');
   assert.deepEqual(scopeOf('Build.', { Location: 'Remote - Germany' }), ['countries', 'DE']);
   assert.deepEqual(scopeOf('Build.', { Location: 'Remote (Worldwide)' }), ['worldwide', '']);
+  assert.deepEqual(scopeOf('Build.', { Location: 'Berlin', WorkplaceType: 'remote', JobTitle: 'Engineer (100% Remote, Worldwide)' }), ['worldwide', '']);
+  assert.deepEqual(scopeOf('Build.', { JobTitle: 'Head of Worldwide Sales' }), ['unknown', '']);
 });
 
 test('places: the main one is in a covered country, and an unclear city has no country', () => {

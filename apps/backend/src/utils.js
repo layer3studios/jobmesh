@@ -170,7 +170,7 @@ export const TECH_ROLE_KEYWORDS = [
 
   // Generic tech titles common in India
   'engineer', 'analyst',
-  'trainee', 'intern', 'fresher',
+  'trainee', 'intern', 'internship', 'fresher',
   'associate', 'junior', 'jr',
   'graduate engineer', 'get ', 'graduate trainee',
 ];

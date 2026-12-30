@@ -43,6 +43,9 @@ const WORLDWIDE = new RegExp([
 /** "Work from anywhere for four weeks a year" is a perk, and "customers worldwide" is not a rule. */
 const NOT_WORLDWIDE = /\b(?:up to|for|per|\d+|two|three|four|six|eight) (?:\w+ )?(?:days|weeks|months)\b|\b(?:customers|clients|users|offices|teams|colleagues|employees|companies|businesses|partners) (?:\w+ ){0,3}(?:worldwide|globally|around the world|across the (?:world|globe)|all over the world)\b|\banywhere (?:in|within) (?!the world)/i;
 
+/** "Engineer (100% Remote, Worldwide)", but not "Head of Remote Worldwide Sales". */
+const WORLDWIDE_TITLE = /\bremote\b\s*[,(:/–-]+\s*(?:worldwide|anywhere|global)\b|\b(?:worldwide|global|anywhere)\s*[,(:/–-]+\s*(?:\w+ )?remote\b/i;
+
 const unknown = { applyScope: 'unknown', applyCountryCodes: [], applyQuote: null };
 const inCountries = (countryCodes, applyQuote) => ({ applyScope: 'countries', applyCountryCodes: [...new Set(countryCodes)], applyQuote });
 
@@ -78,6 +81,8 @@ function readStatedRule(sentences) {
 
 /** "Remote - US" and "Remote" + "Germany": the place of a remote job is where you may live. */
 function readRemoteLocation(job, workMode) {
+  const title = String(job.JobTitle ?? '');
+  if (WORLDWIDE_TITLE.test(title)) return { applyScope: 'worldwide', applyCountryCodes: [], applyQuote: toQuote(title) };
   const texts = getLocationTexts(job);
   const resolved = texts.map(resolveLocation);
   const worldwideIndex = resolved.findIndex((location) => location.isWorldwide && !location.namesSomewhere);
