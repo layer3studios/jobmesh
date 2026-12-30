@@ -104,8 +104,9 @@ export async function getApplicationForCompany(companyId, appId) {
  * DPDP erasure: drop the candidate-authored and request-derived fields, keep the row.
  *
  * The application itself is aggregate-reporting data (which posting, which stage,
- * when) and survives. The cover note is the candidate's own words, and IP/user-agent/
- * referer are personal data collected as consent evidence — all four go.
+ * when) and survives. The cover note and answers are the candidate's own words, the
+ * GitHub and LeetCode data name them, and IP/user-agent/referer are personal data
+ * collected as consent evidence — all of them go.
  */
 export async function redactApplicationForCompany(companyId, applicationId) {
   const companyOid = toOid(companyId);
@@ -115,7 +116,8 @@ export async function redactApplicationForCompany(companyId, applicationId) {
   return collection.findOneAndUpdate(
     { _id: appOid, companyId: companyOid },
     { $set: {
-      coverNote: null, applicantIp: null, userAgent: null, referer: null,
+      coverNote: null, applicantIp: null, userAgent: null, referer: null, screeningAnswers: [],
+      leetcodeUsername: null, leetcodeData: null, githubUsername: null, githubData: null,
       updatedAt: new Date(),
     } },
     { returnDocument: 'after' },

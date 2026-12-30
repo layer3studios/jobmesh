@@ -7,6 +7,9 @@
 
 export const RECIPIENT_SUPPRESSED = 'recipient_suppressed';
 
+/** Stands in for the address of an erased candidate (see contact-anonymization-model). */
+const isErasedAddress = (emailAddress) => /@anonymized\.local>?$/i.test(String(emailAddress).trim());
+
 async function defaultIsSuppressed(emailAddress) {
   const { isEmailAddressSuppressed } = await import('../../models/shared/email-suppression-model.js');
   return isEmailAddressSuppressed(emailAddress);
@@ -19,7 +22,7 @@ export function withSuppressionGuard(client, { isSuppressed = defaultIsSuppresse
       send: async (payload, options) => {
         const recipients = [payload.to].flat();
         for (const recipient of recipients) {
-          if (await isSuppressed(recipient)) {
+          if (isErasedAddress(recipient) || await isSuppressed(recipient)) {
             return { data: null, error: { name: RECIPIENT_SUPPRESSED, message: 'recipient is suppressed' } };
           }
         }

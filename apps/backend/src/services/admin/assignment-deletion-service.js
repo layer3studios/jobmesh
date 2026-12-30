@@ -35,7 +35,7 @@ import { AUDIT_EVENTS } from '../../models/dpdp/dpdp-constants.js';
  *
  * @returns {{ filesDeleted: number, submissionId: string|null, alreadyDeleted: boolean }}
  */
-export async function deleteSubmissionFilesForApplication(applicationId, { actorId = null } = {}) {
+export async function deleteSubmissionFilesForApplication(applicationId, { actorId = null, actorType = 'admin' } = {}) {
   const submission = await getAssignmentSubmissionForApplication(applicationId);
   // No take-home on this application — a plain posting, or a legacy row. Not an error.
   if (!submission) return { filesDeleted: 0, submissionId: null, alreadyDeleted: false };
@@ -67,7 +67,7 @@ export async function deleteSubmissionFilesForApplication(applicationId, { actor
   // Ids and counts only — an audit row must never restate the data it erased.
   await appendAudit({
     event: AUDIT_EVENTS.DATA_DELETED,
-    actorType: 'admin',
+    actorType,
     actorId,
     targetType: 'assignment_submission',
     targetId: submission._id,
@@ -83,25 +83,5 @@ export async function deleteSubmissionFilesForApplication(applicationId, { actor
 
   return { filesDeleted, submissionId, alreadyDeleted: false };
 }
-
-/*
- * WHERE THIS MUST BE CALLED, ONCE DPDP FULFILMENT EXISTS.
- *
- * There is no deletion pipeline today. src/services/dpdp/rights-request-service.js
- * only INTAKES a request: it logs the row, stamps a 90-day dueBy, writes an audit
- * entry, and console.warns the grievance officer. Nothing anywhere fulfils an
- * erasure — there is no status transition to 'completed' and no code that removes
- * seeker data.
- *
- * Inventing that pipeline here would be far out of scope for this chunk and would
- * be the wrong shape besides: real fulfilment has to span resumes, applications,
- * contacts, notes and consents, and it needs an operator-facing review step before
- * anything irreversible runs. This function is one leaf of it.
- *
- * When that work happens, call this from the erasure fulfilment handler once per
- * application belonging to the requesting seeker, alongside the resume-file
- * equivalent, and BEFORE the application row itself is anonymised — this needs
- * application.assignmentSubmissionId to still resolve.
- */
 
 export default deleteSubmissionFilesForApplication;
