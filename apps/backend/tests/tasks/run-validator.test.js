@@ -58,3 +58,26 @@ test('a job a crawl closed by mistake is re-opened', async () => {
   assert.equal(summary.resurrected, 1);
   assert.equal((await findJob(wronglyExpiredId)).Status, 'active');
 });
+
+test('changed jobs are submitted by the _id their page uses, and unchanged ones are not', async () => {
+  const deadId = await insertJob(404);
+  await insertJob(1);
+  const reopenedId = await insertJob(2, recentlyExpired);
+  await runValidator({ source: 'cli' });
+  assert.deepEqual(submittedUrls.sort(), [
+    `https://jobmesh.test/jobs/${deadId}`, `https://jobmesh.test/jobs/${reopenedId}`,
+  ].sort());
+});
+
+test('a job somebody else closed during the sweep is not submitted', async () => {
+  const deadId = await insertJob(404);
+  const { insertedId: closedMeanwhileId } = await (await col('jobs')).insertOne({
+    JobID: 'greenhouse_other_404', sourceSite: 'Greenhouse Jobs', Status: 'active',
+    ApplicationURL: 'https://boards.greenhouse.io/other/jobs/404',
+  });
+  onLivenessCheck = async (url) => {
+    if (url.includes('/other/')) await (await col('jobs')).updateOne({ _id: closedMeanwhileId }, { $set: { Status: 'removed' } });
+  };
+  await runValidator({ source: 'cli' });
+  assert.deepEqual(submittedUrls, [`https://jobmesh.test/jobs/${deadId}`]);
+});

@@ -4,7 +4,7 @@
 import { col } from '../Db/connection.js';
 import { checkJobLiveness, Liveness } from '../core/jobLiveness.js';
 import { mapWithConcurrency } from '../utils.js';
-import { notifyIndexNow } from '../services/seo/indexnow-client.js';
+import { notifyChangedJobPages } from '../services/seo/changed-job-pages-service.js';
 
 const JOBS = 'jobs';
 const CONCURRENCY = 8;
@@ -78,6 +78,8 @@ export async function resurrectWronglyExpired({ dryRun, limit }) {
   const resurrected = res.modifiedCount || 0;
   // Back on the board → ask the engines to re-crawl, since the page went from
   // noindex-without-markup back to a live JobPosting.
-  if (resurrected > 0) notifyIndexNow(alive.map((o) => `/jobs/${o.job.JobID}`));
+  if (resurrected > 0) {
+    await notifyChangedJobPages(alive.map((o) => o.job._id), { Status: 'active', resurrectedAt: now });
+  }
   return resurrected;
 }

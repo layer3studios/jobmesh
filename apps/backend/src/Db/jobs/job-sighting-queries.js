@@ -6,7 +6,7 @@
 // and it is what the stale clean-up trusts.
 
 import { col } from '../connection.js';
-import { notifyIndexNow } from '../../services/seo/indexnow-client.js';
+import { notifyChangedJobPages } from '../../services/seo/changed-job-pages-service.js';
 
 const JOBS = 'jobs';
 const SIGHTING_BATCH_SIZE = 500;
@@ -30,7 +30,7 @@ async function reopenListedJobs(jobs, sightedJobs, seenAt) {
     },
   );
   // The page goes from noindex back to a live job posting.
-  notifyIndexNow(jobIds.map((id) => `/jobs/${id}`));
+  await notifyChangedJobPages(jobIds, { Status: 'active', resurrectedAt: seenAt });
   return result.modifiedCount;
 }
 

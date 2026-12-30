@@ -5,7 +5,7 @@
 import { col } from '../Db/connection.js';
 import { checkJobLiveness, Liveness } from '../core/jobLiveness.js';
 import { mapWithConcurrency } from '../utils.js';
-import { notifyIndexNow } from '../services/seo/indexnow-client.js';
+import { notifyChangedJobPages } from '../services/seo/changed-job-pages-service.js';
 
 const JOBS = 'jobs';
 const CONCURRENCY = 8;
@@ -103,7 +103,7 @@ export async function validateActiveJobs({ dryRun, limit, force, progress }) {
     // therefore ChatGPT search) instead of lingering as a dead listing —
     // exactly the "expired postings" case Google warns carries a manual action.
     if (expired > 0) {
-      notifyIndexNow(dead.map((o) => `/jobs/${o.job.JobID}`));
+      await notifyChangedJobPages(dead.map((o) => o.job._id), { Status: 'expired', expiredAt: now });
     }
   }
 
