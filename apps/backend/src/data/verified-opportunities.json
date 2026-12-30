@@ -1,0 +1,201 @@
+[
+  {
+    "countryCodes": [],
+    "isRemote": true,
+    "applyScope": "worldwide",
+    "title": "Google Summer of Code 2027",
+    "organization": "Google",
+    "kind": "fellowship",
+    "opportunityType": null,
+    "officialUrl": "https://developers.google.com/open-source/gsoc/timeline",
+    "summary": "Work on an open source project online with a mentor. Coding starts on 24 May 2027. Google pays a stipend to participants who pass their evaluations; it is not an internship or a job.",
+    "eligibility": "18 or older at registration, eligible to work in your country of residence, a student or new to open source, and not accepted into the programme more than once before. Not open to residents of countries under a US embargo.",
+    "opensAt": "2027-03-15T18:00:00Z",
+    "deadlineAt": "2027-03-30T18:00:00Z",
+    "lastCheckedAt": "2026-12-30"
+  },
+  {
+    "countryCodes": [
+      "CH"
+    ],
+    "isRemote": false,
+    "applyScope": "worldwide",
+    "title": "CERN Summer Student Programme 2027",
+    "organization": "CERN",
+    "kind": "research-programme",
+    "opportunityType": "research",
+    "officialUrl": "https://careers.cern/jobs/cern-summer-student-programme-2026-member-and-non-member-state/",
+    "summary": "About two months on site in Geneva from June 2027, working in a research or technical team, with lectures. Pays 94 CHF net per calendar day, health insurance and, depending on your situation, travel.",
+    "eligibility": "Bachelor's or Master's students in physics, engineering, computer science or a related field, with at least 6 semesters completed by the start of the summer. Good English. Not for PhD candidates or past summer students. Open to member and non-member states.",
+    "deadlineAt": "2027-01-21T22:59:00Z",
+    "lastCheckedAt": "2026-12-30"
+  },
+  {
+    "countryCodes": [
+      "CH"
+    ],
+    "isRemote": false,
+    "applyScope": "unknown",
+    "title": "CERN openlab Summer Student Programme 2027",
+    "organization": "CERN openlab",
+    "kind": "research-programme",
+    "opportunityType": "research",
+    "officialUrl": "https://openlab.cern/cern-openlab-summer-student-programme",
+    "summary": "Nine weeks at CERN on an advanced computing project with a supervisor, ending in a report and a presentation.",
+    "eligibility": "Bachelor or Master students in computer science, mathematics, engineering or physics with a strong computing profile and at least three years of full-time university study completed by June.",
+    "deadlineNote": "Applications are open. The programme page does not state the closing date.",
+    "lastCheckedAt": "2026-12-30"
+  },
+  {
+    "countryCodes": [],
+    "isRemote": false,
+    "applyScope": "unknown",
+    "title": "Amgen Scholars Program, summer 2027",
+    "organization": "Amgen Foundation",
+    "kind": "research-programme",
+    "opportunityType": "research",
+    "officialUrl": "https://amgenscholars.com/",
+    "summary": "Summer research for undergraduates in science and biotechnology at host universities in the United States, Canada, Europe, Asia and Australia.",
+    "eligibility": "Undergraduates. Each region takes its own students: the US programme is open to US students, Canada to Canadian students, Europe to students in Europe, Asia to students in Asia.",
+    "deadlineAt": "2027-02-01",
+    "deadlineNote": "The deadline is for Asia, Europe and North America. Australia has its own.",
+    "lastCheckedAt": "2026-12-30"
+  },
+  {
+    "countryCodes": [
+      "SA"
+    ],
+    "isRemote": false,
+    "applyScope": "unknown",
+    "title": "KAUST Visiting Student Research Program",
+    "organization": "King Abdullah University of Science and Technology",
+    "kind": "research-programme",
+    "opportunityType": "research",
+    "officialUrl": "https://admissions.kaust.edu.sa/study/internships",
+    "summary": "Research internships of 2 to 6 months on more than 100 faculty projects. KAUST covers tuition, housing and return flights and pays a monthly stipend.",
+    "eligibility": "Undergraduates in their 3rd year or above and master's students in STEM, with a GPA of at least 3.5 out of 4 or equivalent and proof of English (such as IELTS 6.5). Not for PhD candidates, KAUST students or alumni.",
+    "deadlineNote": "Open all year. You choose the start date.",
+    "lastCheckedAt": "2026-12-30"
+  },
+  {
+    "countryCodes": [
+      "CH"
+    ],
+    "isRemote": false,
+    "applyScope": "worldwide",
+    "title": "ETH Student Summer Research Fellowship",
+    "organization": "ETH Zurich, Department of Computer Science",
+    "kind": "research-programme",
+    "opportunityType": "research",
+    "officialUrl": "https://inf.ethz.ch/studies/summer-research-fellowship.html",
+    "summary": "Two summer months of computer science research in Zurich, in areas such as machine learning, security, systems, robotics and theory.",
+    "eligibility": "Undergraduate and graduate students worldwide, except students enrolled at ETH Zurich.",
+    "deadlineNote": "The programme page does not state the dates of the next round.",
+    "lastCheckedAt": "2026-12-30"
+  },
+  {
+    "countryCodes": [
+      "US"
+    ],
+    "isRemote": false,
+    "applyScope": "countries",
+    "title": "NSF Research Experiences for Undergraduates",
+    "organization": "US National Science Foundation",
+    "kind": "research-programme",
+    "opportunityType": "research",
+    "officialUrl": "https://www.nsf.gov/funding/initiatives/reu/students",
+    "applyCountryCodes": [
+      "US"
+    ],
+    "summary": "Research at a host institution in a group of around 10 students, with mentoring. The page links to the directory of all REU sites, including computing.",
+    "eligibility": "Undergraduates working towards an associate or bachelor's degree who are US citizens, US nationals or permanent residents. A site may add its own rules.",
+    "deadlineNote": "You apply to each REU site, and each has its own deadline.",
+    "lastCheckedAt": "2026-12-30"
+  },
+  {
+    "countryCodes": [
+      "CA"
+    ],
+    "isRemote": false,
+    "applyScope": "unknown",
+    "title": "Federal Student Work Experience Program",
+    "organization": "Government of Canada",
+    "kind": "government-portal",
+    "opportunityType": "internship",
+    "officialUrl": "https://www.canada.ca/en/public-service-commission/jobs/services/recruitment/students/federal-student-work-program.html",
+    "summary": "One application for student jobs in more than 200 departments and agencies of the Canadian government, full-time and part-time, including information technology.",
+    "eligibility": "Full-time secondary or post-secondary students who return to full-time studies next term and meet the minimum working age of the province. Canadian citizens and permanent residents are preferred.",
+    "deadlineNote": "The student inventory is open all year.",
+    "lastCheckedAt": "2026-12-30"
+  },
+  {
+    "countryCodes": [
+      "GB"
+    ],
+    "isRemote": false,
+    "applyScope": "unknown",
+    "title": "Find an apprenticeship (England)",
+    "organization": "UK Government",
+    "kind": "government-portal",
+    "opportunityType": "apprenticeship",
+    "officialUrl": "https://www.gov.uk/apply-apprenticeship",
+    "summary": "The official service to search and apply for apprenticeships in England. You work, are paid, train and gain a qualification.",
+    "eligibility": "16 or over and not in full-time or part-time education. You may already have a degree. Scotland, Wales and Northern Ireland have their own services.",
+    "deadlineNote": "Each vacancy has its own deadline.",
+    "lastCheckedAt": "2026-12-30"
+  },
+  {
+    "countryCodes": [
+      "US"
+    ],
+    "isRemote": false,
+    "applyScope": "unknown",
+    "title": "Apprenticeship Job Finder",
+    "organization": "US Department of Labor",
+    "kind": "government-portal",
+    "opportunityType": "apprenticeship",
+    "officialUrl": "https://www.apprenticeship.gov/apprenticeship-job-finder",
+    "summary": "The official US search for registered apprenticeships: paid jobs with a mentor, classroom instruction and a nationally recognised credential.",
+    "eligibility": "The portal states no general rule. Each apprenticeship lists its own requirements.",
+    "deadlineNote": "Each vacancy has its own deadline.",
+    "lastCheckedAt": "2026-12-30"
+  },
+  {
+    "countryCodes": [
+      "IN"
+    ],
+    "isRemote": false,
+    "applyScope": "countries",
+    "title": "AICTE Internship Portal",
+    "organization": "All India Council for Technical Education",
+    "kind": "government-portal",
+    "opportunityType": "internship",
+    "officialUrl": "https://internship.aicte-india.org/",
+    "applyCountryCodes": [
+      "IN"
+    ],
+    "summary": "The national internship portal of India, run by AICTE under the Ministry of Education. Lists company and government internships, and is free for students.",
+    "eligibility": "Indian students, including those at AICTE, UGC and IGNOU institutions.",
+    "deadlineNote": "Each internship has its own deadline.",
+    "lastCheckedAt": "2026-12-30"
+  },
+  {
+    "countryCodes": [
+      "IN"
+    ],
+    "isRemote": false,
+    "applyScope": "countries",
+    "title": "National Apprenticeship Training Scheme (NATS)",
+    "organization": "Ministry of Education, Government of India",
+    "kind": "government-portal",
+    "opportunityType": "apprenticeship",
+    "officialUrl": "https://nats.education.gov.in/",
+    "applyCountryCodes": [
+      "IN"
+    ],
+    "summary": "The official portal for apprenticeships with a stipend, part of which is paid by the government.",
+    "eligibility": "Diploma and degree students and graduates. You need an Aadhaar number, because e-KYC must be completed before you are eligible.",
+    "deadlineNote": "Each vacancy has its own deadline.",
+    "lastCheckedAt": "2026-12-30"
+  }
+]

@@ -48,6 +48,9 @@ export function createCompanyPages({ companies, readCompany, describeBoard, dela
       return { jobs: board.jobs, readError: board.readError };
     },
 
+    /** Every board of this source, described. */
+    listBoards: () => companies.map(describeBoard),
+
     getJobs: (page) => page.jobs,
     describeBoard: (companyIndex) => describeBoard(getCompanies()[companyIndex]),
   };

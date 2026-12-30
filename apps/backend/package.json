@@ -10,6 +10,8 @@
     "audit:assignments": "node src/scripts/audit-assignments.js",
     "migrate:auto-tags": "node scripts/migrate-auto-tags.js",
     "migrate:job-facts": "node src/tasks/migrate-job-facts-script.js",
+    "seed:opportunities": "node src/tasks/seed-opportunities-script.js",
+    "import:yc-companies": "node src/tasks/import-yc-companies-script.js",
     "migrate:clean-descriptions": "node scripts/migrate-clean-descriptions.js",
     "test:backend": "node --test --test-concurrency=1 \"tests/**/*.test.js\"",
     "test": "npm run test:backend"

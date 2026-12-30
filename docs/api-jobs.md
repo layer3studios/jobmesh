@@ -119,3 +119,93 @@ of jobs its filter returns. Cached for 30 minutes.
   "opportunityTypes": [{"value": "job", "count": 1574}, {"value": "internship", "count": 46}, {"value": "research", "count": 2}]
 }
 ```
+
+## GET /api/public/opportunities
+
+Research programmes, fellowships and government portals, added by an admin from the official
+page. Only entries that are open and whose deadline has not passed, soonest deadline first,
+then those without a deadline. Not paged: it is a short list. May be cached for 5 minutes.
+
+Internships, apprenticeships and research jobs from company boards are in the job feed:
+`GET /api/seeker/jobs?opportunityType=internship`.
+
+| Query | Meaning |
+|---|---|
+| `opportunityType` | `job`, `internship`, `apprenticeship`, `research` (comma separated) |
+| `kind` | `research-programme`, `fellowship`, `internship-programme`, `government-portal` (comma separated) |
+| `country` | where it takes place, such as `CH,US` |
+| `applyFrom` | one country: programmes the official page opens to it, or to everyone |
+
+`applyFrom` leaves out programmes with `applyScope: "unknown"`, so tell the visitor that more
+may be open to them. An unknown value is a 400.
+
+`GET /api/public/opportunities?applyFrom=IN&opportunityType=research`
+
+```json
+{
+  "data": {
+    "opportunities": [
+      {
+        "_id": "6b353da8b2ae0bc52e5db89d",
+        "title": "CERN Summer Student Programme 2027",
+        "organization": "CERN",
+        "kind": "research-programme",
+        "opportunityType": "research",
+        "officialUrl": "https://careers.cern/jobs/cern-summer-student-programme-2026-member-and-non-member-state/",
+        "summary": "About two months on site in Geneva from June 2027, working in a research or technical team, with lectures. Pays 94 CHF net per calendar day, health insurance and, depending on your situation, travel.",
+        "eligibility": "Bachelor's or Master's students in physics, engineering, computer science or a related field, with at least 6 semesters completed by the start of the summer. Good English. Not for PhD candidates or past summer students. Open to member and non-member states.",
+        "countryCodes": ["CH"],
+        "isRemote": false,
+        "applyScope": "worldwide",
+        "applyCountryCodes": [],
+        "opensAt": null,
+        "deadlineAt": "2027-01-21T22:59:00.000Z",
+        "deadlineNote": null,
+        "lastCheckedAt": "2026-12-30T00:00:00.000Z",
+        "status": "open",
+        "createdAt": "2026-12-30T17:21:44.686Z",
+        "updatedAt": "2026-12-30T17:21:44.686Z"
+      }
+    ]
+  }
+}
+```
+
+`opportunityType` is null when the programme is none of the four: Google says Summer of Code is
+not an internship. When there is no `deadlineAt`, show `deadlineNote`. `opensAt` in the future
+means applications have not started. Show `lastCheckedAt` next to the official link.
+
+## /api/admin/opportunities
+
+Admin session required. Every change is written to the audit log.
+
+| Route | Does |
+|---|---|
+| `GET /?status=open` or `expired` | all entries, the longest unchecked first |
+| `POST /` | add one (201) |
+| `PATCH /:id` | change the fields sent; `null` clears one |
+| `POST /:id/expire` | hide it |
+| `POST /:id/reopen` | show it again and mark it checked today |
+| `POST /:id/checked` | "the official page still says this": sets `lastCheckedAt` to now |
+
+An entry past its deadline is hidden from visitors by itself but keeps the status `open`.
+Required on creation: `title`, `organization`, `kind`, `officialUrl` (https), `summary`,
+`eligibility`. A date without a time, such as `2027-02-01`, means the end of that day in UTC.
+One entry is returned as `{ "data": { "opportunity": { … } } }`, with the fields above plus
+`createdBy` and `updatedBy`. An unknown id is a 404 with the code `OPPORTUNITY_NOT_FOUND`.
+
+`POST /api/admin/opportunities` with bad input answers 400, one message per field:
+
+```json
+{
+  "error": "Some fields need fixing",
+  "code": "INVALID_FIELDS",
+  "details": {
+    "organization": "Required",
+    "kind": "Must be one of: research-programme, fellowship, internship-programme, government-portal",
+    "officialUrl": "Must be a link that starts with https://",
+    "summary": "Required",
+    "eligibility": "Required"
+  }
+}
+```

@@ -18,6 +18,8 @@ import { ensureUsageStatsIndexes } from './gemma/usage-stats.js';
 import { ensureIndexingJobIndexes } from './models/admin/indexing-job-model.js';
 import { ensureEmailEventIndexes } from './models/admin/email-event-model.js';
 import { ensureBlogPostIndexes } from './models/content/blog-post-model.js';
+import { ensureOpportunityIndexes } from './models/explore/opportunity-model.js';
+import { ensureYcCompanyIndexes } from './models/explore/yc-company-model.js';
 import { ensureResumeDirectory } from './services/public/resume-storage-service.js';
 import { ensureLogoDirectory } from './services/employer/logo-storage-service.js';
 import { ensureAvatarDirectory } from './services/employer/avatar-storage-service.js';
@@ -65,6 +67,8 @@ export async function runBootSequence() {
     await ensureEmailEventIndexes();
     await ensureIndexingJobIndexes();
     await ensureBlogPostIndexes();
+    await ensureOpportunityIndexes();
+    await ensureYcCompanyIndexes();
     await ensureEmployerAccessIndexes();
     await ensureCompanyIndexes();
     await ensureStageIndexes();

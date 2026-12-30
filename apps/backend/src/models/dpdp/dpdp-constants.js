@@ -73,6 +73,10 @@ export const AUDIT_EVENTS = Object.freeze({
   BLOG_POST_CREATED: 'blog_post_created',
   BLOG_POST_UPDATED: 'blog_post_updated',
   BLOG_POST_DELETED: 'blog_post_deleted',
+  // Curated programmes, written from the admin panel.
+  OPPORTUNITY_CREATED: 'opportunity_created',
+  OPPORTUNITY_UPDATED: 'opportunity_updated',
+  OPPORTUNITY_EXPIRED: 'opportunity_expired',
 });
 
 /** True when `value` is one of the frozen enum's values. */
