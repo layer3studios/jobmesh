@@ -28,7 +28,8 @@ All new user data is in the privacy export and erasure (`services/dpdp/seeker-da
 
 ## Decisions
 
-- Job facts from the jobs session are read only in `services/shared/job-facts-adapter.js`. When be/jobs settles its field names, add them to `FIELDS` there. On 2026-12-30 it had not added any.
+- Job facts from the jobs session are read only in `services/shared/job-facts-adapter.js`. It reads the fields be/jobs documents in `api-jobs.md` (`places`, `applyScope`, `visaSponsorship`, `entryLevel` and so on) and falls back to the older fields. `closesAt` and `hiringEmail` are guesses until be/jobs stores them: rename the two constants there if it picks other names. Until then closing-soon reminders and published hiring emails find nothing.
+- be/jobs renames the options of `buildJobsQuery`, which ignores names it does not know. Always search through `buildJobSearchQuery` in the adapter, which gives both spellings. `tests/services/seeker/job-search-filters.test.js` fails if a filter stops working.
 - `target-countries.js` is imported as a whole module, because be/jobs removes its `COUNTRIES` export.
 - The follow-up date restarts on every stage change, and only applies to `applied`, `screening` and `assessment`.
 - Two new stages: `assessment` and `withdrawn`. The frontend list (`pipeline-stages.ts`) does not know them yet.
@@ -41,6 +42,11 @@ All new user data is in the privacy export and erasure (`services/dpdp/seeker-da
 
 - `trust proxy` is not set in `server.js`. Behind a proxy every visitor has the same address, so limits per address are shared by all of them.
 - The existing erasure flow does not delete the `users` document itself. This branch did not change that.
+
+## Merging
+
+- Trial merge with be/jobs at 3834481 on 2026-12-30: the only conflict is `pnpm-lock.yaml`. Take either side and run `corepack pnpm install --no-frozen-lockfile`. The tests of this branch's features passed on the merged code.
+- After the merge, run the jobs migration first. City and work-mode filters only find jobs that have the stored facts.
 
 ## How to test
 

@@ -10,7 +10,8 @@
 // NOTHING IS GUESSED. "Not stated" is never turned into a yes or a no.
 
 import { extractExperienceMentions } from '../../../core/jobTags/experience.js';
-import { getCountryName, isCountryCode } from '../../shared/country-code-helpers.js';
+import { getCountryName } from '../../shared/country-code-helpers.js';
+import { ANYWHERE } from '../../shared/job-facts-adapter.js';
 
 const CHECK_TYPES = Object.freeze({ COUNTRY: 'country', VISA: 'visa', EXPERIENCE: 'experience', DEGREE: 'degree' });
 export const CHECK_STATUSES = Object.freeze({ BLOCKED: 'blocked', CHECK: 'check', OK: 'ok', UNKNOWN: 'unknown' });
@@ -30,13 +31,14 @@ const toCheck = (type, status, message, quote = null) => ({ type, status, messag
 const listCountries = (codes) => codes.map(getCountryName).join(', ');
 
 function checkCountry(job, applicant) {
-  const { countryCodes, isRemote, whoCanApply } = job.facts;
-  const allowed = Array.isArray(whoCanApply) ? whoCanApply.filter(isCountryCode) : [];
+  const { countryCodes, isRemote, whoCanApply, whoCanApplyQuote } = job.facts;
+  if (whoCanApply === ANYWHERE) {
+    return toCheck(CHECK_TYPES.COUNTRY, OK, 'People in any country can apply.', whoCanApplyQuote);
+  }
+  const allowed = whoCanApply ?? [];
   const jobCountries = allowed.length > 0 ? allowed : countryCodes;
   if (jobCountries.length === 0) {
-    return typeof whoCanApply === 'string'
-      ? toCheck(CHECK_TYPES.COUNTRY, CHECK, `The job says who can apply: ${whoCanApply}`, whoCanApply)
-      : toCheck(CHECK_TYPES.COUNTRY, UNKNOWN, 'The job does not name a country.');
+    return toCheck(CHECK_TYPES.COUNTRY, UNKNOWN, 'The job does not name a country.');
   }
   const names = listCountries(jobCountries);
   if (applicant.workCountryCodes.length === 0) {
@@ -45,7 +47,7 @@ function checkCountry(job, applicant) {
   if (jobCountries.some((code) => applicant.workCountryCodes.includes(code))) {
     return toCheck(CHECK_TYPES.COUNTRY, OK, `You can work in ${listCountries(jobCountries.filter((code) => applicant.workCountryCodes.includes(code)))}.`);
   }
-  if (allowed.length > 0) return toCheck(CHECK_TYPES.COUNTRY, BLOCKED, `Only people in ${names} can apply.`);
+  if (allowed.length > 0) return toCheck(CHECK_TYPES.COUNTRY, BLOCKED, `Only people in ${names} can apply.`, whoCanApplyQuote);
   return toCheck(CHECK_TYPES.COUNTRY, CHECK, isRemote
     ? `This remote job is tied to ${names}. Check that they accept people elsewhere.`
     : `The job is in ${names}, and you can work in ${listCountries(applicant.workCountryCodes)}.`);
@@ -57,9 +59,10 @@ function checkVisa(job, applicant, countryCheck) {
     return toCheck(CHECK_TYPES.VISA, countryCheck.status === OK ? OK : UNKNOWN,
       countryCheck.status === OK ? 'You do not need a visa for this job.' : 'Not checked.');
   }
-  if (job.facts.offersVisa === true) return toCheck(CHECK_TYPES.VISA, OK, 'The job says it sponsors a visa.');
+  if (job.facts.offersVisa === true) return toCheck(CHECK_TYPES.VISA, OK, 'The job says it sponsors a visa.', job.facts.visaQuote);
   if (job.facts.offersVisa === false) {
-    return toCheck(CHECK_TYPES.VISA, BLOCKED, `The job says it does not sponsor a visa for ${listCountries(job.facts.countryCodes)}.`);
+    return toCheck(CHECK_TYPES.VISA, BLOCKED, `The job says it does not sponsor a visa for ${listCountries(job.facts.countryCodes)}.`,
+      job.facts.visaQuote);
   }
   return toCheck(CHECK_TYPES.VISA, CHECK, 'You may need a visa, and the job does not say if it sponsors one.');
 }

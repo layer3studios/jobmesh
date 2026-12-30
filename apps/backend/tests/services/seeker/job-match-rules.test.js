@@ -23,9 +23,10 @@ test('country and visa: blocked only when the job itself says so', () => {
   assert.equal(statusOf({ countryCode: 'IN' }).country, 'ok');
   assert.equal(statusOf({ countryCode: 'IN' }).visa, 'ok');
   assert.deepEqual([statusOf({ countryCode: 'DE' }).country, statusOf({ countryCode: 'DE' }).visa], ['check', 'check']);
-  assert.equal(statusOf({ countryCode: 'DE', visaSponsorship: false }).visa, 'blocked');
-  assert.equal(statusOf({ countryCode: 'DE', visaSponsorship: true }).visa, 'ok');
-  assert.equal(statusOf({ countryCode: 'US', whoCanApply: ['US'] }).country, 'blocked');
+  assert.equal(statusOf({ countryCode: 'DE', visaSponsorship: 'no' }).visa, 'blocked');
+  assert.equal(statusOf({ countryCode: 'DE', visaSponsorship: 'yes' }).visa, 'ok');
+  assert.equal(statusOf({ countryCode: 'US', applyScope: 'countries', applyCountryCodes: ['US'] }).country, 'blocked');
+  assert.equal(statusOf({ countryCode: 'US', applyScope: 'worldwide' }).country, 'ok');
   assert.equal(statusOf({ Location: 'Remote' }).country, 'unknown');
   assert.equal(statusOf({ countryCode: 'DE' }, []).country, 'check');
 });

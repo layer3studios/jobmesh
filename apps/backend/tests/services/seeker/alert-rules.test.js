@@ -77,7 +77,7 @@ test('country and type work with the new fields and without them', () => {
   assert.equal(inIndia({ Location: 'Pune, Maharashtra' }), true);
   assert.equal(inIndia({ Location: 'Remote' }), false);
   const internship = buildJobMatcher(criteria({ opportunityType: 'internship' }));
-  assert.equal(internship({ opportunityType: 'Internship' }), true);
+  assert.equal(internship({ opportunityType: 'internship' }), true);
   assert.equal(internship({ JobTitle: 'Data Intern' }), true);
   assert.equal(internship({ JobTitle: 'International Sales' }), false);
   assert.equal(buildJobMatcher(criteria({ opportunityType: 'job' }))({ JobTitle: 'Engineer' }), true);
@@ -85,11 +85,26 @@ test('country and type work with the new fields and without them', () => {
 
 test('missing job facts read as unknown, never as a yes or a no', () => {
   assert.deepEqual(readJobFacts({}), {
-    countryCodes: [], isRemote: false, whoCanApply: null, offersVisa: null,
+    countryCodes: [], isRemote: false, whoCanApply: null, whoCanApplyQuote: null, offersVisa: null, visaQuote: null,
     isEntryLevel: false, opportunityType: null, closesAt: null,
   });
   assert.equal(readOffersVisa({ visaSponsorship: 'unknown' }), null);
-  assert.equal(readOffersVisa({ jobFacts: { visaSponsorship: { value: false, quote: 'No visa' } } }), false);
+  assert.equal(readOffersVisa({ visaSponsorship: 'no' }), false);
   assert.equal(readClosesAt({ closesAt: 'soon' }), null);
   assert.equal(toCountryCode('India'), 'IN');
+});
+
+test('the facts the jobs pipeline stores are used', () => {
+  const facts = readJobFacts({
+    places: [{ countryCode: 'GB', city: 'London' }, { countryCode: 'IN', city: 'Pune' }], countryCode: 'GB',
+    workMode: 'on-site', IsRemote: true, applyScope: 'countries', applyCountryCodes: ['GB'], applyQuote: 'UK only',
+    visaSponsorship: 'yes', visaSponsorshipQuote: 'We sponsor', entryLevel: 'no', isEntryLevel: true,
+    opportunityType: 'research',
+  });
+  assert.deepEqual(facts, {
+    countryCodes: ['GB', 'IN'], isRemote: false, whoCanApply: ['GB'], whoCanApplyQuote: 'UK only', offersVisa: true,
+    visaQuote: 'We sponsor', isEntryLevel: false, opportunityType: 'research', closesAt: null,
+  });
+  assert.equal(readJobFacts({ applyScope: 'worldwide' }).whoCanApply, 'worldwide');
+  assert.equal(readJobFacts({ applyScope: 'unknown', applyCountryCodes: [] }).whoCanApply, null);
 });

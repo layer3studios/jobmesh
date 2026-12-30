@@ -5,9 +5,8 @@
 // which is fine for a ranked page and wrong for an email.
 
 import { col } from '../../../Db/connection.js';
-import { buildJobsQuery } from '../../../Db/jobs/jobs-query-builder.js';
 import {
-  JOB_FACTS_PROJECTION, buildCountryClause, readJobCountryCodes, readOpportunityType,
+  JOB_FACTS_PROJECTION, buildCountryClause, buildJobSearchQuery, readJobCountryCodes, readOpportunityType,
 } from '../../shared/job-facts-adapter.js';
 
 /** A job older than this is never "new", which also bounds the sent-jobs ledger. */
@@ -65,12 +64,7 @@ const toSearchText = (keywords) => keywords?.replace(/["\-,]/g, ' ').replace(/\s
 /** Matching jobs first seen inside the window, newest first. */
 export async function findNewJobsForCriteria(criteria, { now = new Date(), limit = MAXIMUM_CANDIDATES } = {}) {
   const jobs = await col('jobs');
-  const boardQuery = buildJobsQuery({
-    workplace: criteria.workMode,
-    entryLevel: criteria.isEntryLevelOnly || null,
-    searchFilter: toSearchText(criteria.keywords),
-    locations: criteria.city ? [criteria.city] : [],
-  });
+  const boardQuery = buildJobSearchQuery({ ...criteria, searchText: toSearchText(criteria.keywords) });
   const firstSeenAfter = new Date(now.getTime() - NEW_JOB_WINDOW_DAYS * DAY_MILLISECONDS);
   const clauses = [{ createdAt: { $gte: firstSeenAfter } }, boardQuery];
   if (criteria.countryCode) clauses.push(buildCountryClause(criteria.countryCode));

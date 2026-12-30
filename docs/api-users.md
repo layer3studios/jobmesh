@@ -19,7 +19,7 @@ An alert is a saved search. It sends nothing until `isEnabled` is `true`. A user
 | `criteria.countryCode` | Two-letter code, such as `IN` |
 | `criteria.city` | Text |
 | `criteria.workMode` | `remote`, `hybrid`, `on-site` |
-| `criteria.opportunityType` | `job`, `internship`, and other types as the jobs half adds them |
+| `criteria.opportunityType` | `job`, `internship`, `apprenticeship`, `research` |
 | `criteria.isEntryLevelOnly` | `true` or `false` |
 | `frequency` | `daily` (default) or `weekly` |
 | `weekday` | 1 (Monday, default) to 7 (Sunday). Used when weekly. |

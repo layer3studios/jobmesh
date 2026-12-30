@@ -4,12 +4,12 @@
 
 import { col } from '../../Db/connection.js';
 import { getCompanyDirectoryStats } from '../../Db/companies/directory.js';
-import { buildJobsQuery, hasTextSearch } from '../../Db/jobs/jobs-query-builder.js';
+import { hasTextSearch } from '../../Db/jobs/jobs-query-builder.js';
 import { slugify as slugifyCompanyName } from '../../models/employer/company-slug-helpers.js';
 import { buildJobUrl, buildWebsiteUrl, toSingleLine } from '../email/templates/job-item-helpers.js';
 import { createBoundedCache } from '../shared/bounded-cache.js';
 import {
-  buildCountryClause, JOB_FACTS_PROJECTION, readClosesAt, readJobCountryCodes, readOffersVisa, readOpportunityType,
+  buildCountryClause, buildJobSearchQuery, JOB_FACTS_PROJECTION, readOpportunityType, readWorkMode,
 } from '../shared/job-facts-adapter.js';
 import { loadJobSummary } from '../shared/job-summary-helpers.js';
 
@@ -30,7 +30,7 @@ function toJobItem(job) {
     title: toSingleLine(job.JobTitle),
     company: toSingleLine(job.Company, 80),
     location: job.Location ? toSingleLine(job.Location, 80) : null,
-    workMode: job.WorkplaceType ? toSingleLine(job.WorkplaceType, 20) : null,
+    workMode: readWorkMode(job) ? toSingleLine(readWorkMode(job), 20) : null,
     type: readOpportunityType(job),
     postedOn: toIsoDate(job.PostedDate),
     url: buildJobUrl(job._id),
@@ -41,10 +41,7 @@ const toSearchText = (keywords) => keywords?.replace(/["-]/g, ' ').replace(/\s+/
 
 /** One page of open jobs, best match first when there are keywords, else newest. */
 export async function searchJobs({ keywords, countryCode, city, workMode, isEntryLevelOnly, page, limit }) {
-  const boardQuery = buildJobsQuery({
-    workplace: workMode ?? null, entryLevel: isEntryLevelOnly || null,
-    searchFilter: toSearchText(keywords), locations: city ? [city] : [],
-  });
+  const boardQuery = buildJobSearchQuery({ searchText: toSearchText(keywords), city, workMode, isEntryLevelOnly });
   const query = countryCode ? { $and: [boardQuery, buildCountryClause(countryCode)] } : boardQuery;
   const isTextSearch = hasTextSearch(boardQuery);
   const relevance = { relevance: { $meta: 'textScore' } };
