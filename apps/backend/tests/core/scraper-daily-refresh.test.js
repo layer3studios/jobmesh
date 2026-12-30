@@ -29,7 +29,7 @@ async function scrapeDay(siteConfig, fixture, jobNumbers) {
   return savedJobs.map((job) => job.JobID).sort();
 }
 
-const refreshedSites = ['Greenhouse Jobs', 'Ashby Jobs', 'Lever Jobs', 'Recruitee Jobs'];
+const refreshedSites = ['Greenhouse Jobs', 'Ashby Jobs', 'Lever Jobs', 'Recruitee Jobs', 'Workday Jobs'];
 for (const siteConfig of SITES_CONFIG.filter((site) => refreshedSites.includes(site.siteName))) {
   test(`${siteConfig.siteName}: a job posted on day two is saved without a restart`, async () => {
     const fixture = JOB_BOARD_FIXTURES[siteConfig.siteName];

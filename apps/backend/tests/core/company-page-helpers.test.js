@@ -52,3 +52,10 @@ test('a board that cannot be read is a throw, not an empty page', async () => {
   const pages = createCompanyPages({ companies: ['acme'], readCompany: async () => { throw new Error('HTTP 503'); } });
   await assert.rejects(() => pages.fetchPage(0), /HTTP 503/);
 });
+
+test('a board that broke off partway keeps its jobs and says so', async () => {
+  const pages = createCompanyPages({
+    companies: ['acme'], readCompany: async () => ({ jobs: ['a'], readError: 'HTTP 503' }),
+  });
+  assert.deepEqual(await pages.fetchPage(0), { jobs: ['a'], readError: 'HTTP 503' });
+});

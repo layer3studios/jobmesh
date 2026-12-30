@@ -14,9 +14,10 @@ const resolveDelay = (delay) => (typeof delay === 'function' ? delay() : delay);
  *
  * @param {object} options
  * @param {Array} options.companies one entry per board
- * @param {(company: any) => Promise<Array|null>} options.readCompany returns the
- *   company's matching jobs, or null when the board no longer exists. Must throw
- *   when the board could not be read.
+ * @param {(company: any) => Promise<Array|object|null>} options.readCompany returns
+ *   the company's matching jobs, or null when the board no longer exists. Must throw
+ *   when the board could not be read. A board that broke off partway returns
+ *   { jobs, readError }, so the jobs it did list are still saved.
  * @param {number|(() => number)} [options.delayMilliseconds] pause between companies
  */
 export function createCompanyPages({ companies, readCompany, delayMilliseconds = 0 }) {
@@ -26,10 +27,11 @@ export function createCompanyPages({ companies, readCompany, delayMilliseconds =
     getTotal: () => companies.length,
 
     async fetchPage(companyIndex) {
-      if (companyIndex >= companies.length) return { jobs: [] };
+      if (companyIndex >= companies.length) return { jobs: [], readError: null };
       if (companyIndex > 0) await sleep(resolveDelay(delayMilliseconds));
-      const jobs = await readCompany(companies[companyIndex]);
-      return { jobs: jobs ?? [] };
+      const board = await readCompany(companies[companyIndex]);
+      if (Array.isArray(board) || !board) return { jobs: board ?? [], readError: null };
+      return { jobs: board.jobs, readError: board.readError };
     },
 
     getJobs: (page) => page.jobs,

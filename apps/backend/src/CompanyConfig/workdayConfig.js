@@ -1,125 +1,80 @@
-import fetch from 'node-fetch';
-import { StripHtml } from '../utils.js';
+import { StripHtml, sleep } from '../utils.js';
+import { requestBoard, assertJobList } from '../core/board-request-helpers.js';
+import { createCompanyPages } from '../core/company-page-helpers.js';
 import { companyBoards } from './workday-boards.js';
+
+const COMPANY_DELAY_MILLISECONDS = 500;
+const LIST_PAGE_DELAY_MILLISECONDS = 200;
+const LIST_PAGE_SIZE = 20;
+
+const indianCities = [
+    'bangalore', 'bengaluru', 'mumbai', 'delhi', 'new delhi',
+    'hyderabad', 'pune', 'chennai', 'noida', 'gurgaon', 'gurugram',
+    'kolkata', 'ahmedabad', 'jaipur', 'lucknow', 'chandigarh',
+    'indore', 'nagpur', 'coimbatore', 'kochi', 'cochin',
+    'thiruvananthapuram', 'trivandrum', 'visakhapatnam', 'vizag',
+    'bhubaneswar', 'mangalore', 'mysore', 'mysuru', 'vadodara',
+    'surat', 'patna', 'ranchi', 'guwahati', 'bhopal'
+];
+
+function isIndiaJob(job) {
+    const location = (job.locationsText || '').toLowerCase();
+    return location.includes('india') || indianCities.some((city) => location.includes(city));
+}
+
+const boardApiUrl = ({ company, instance, site }) =>
+    `https://${company}.${instance}.myworkdayjobs.com/wday/cxs/${company}/${site}`;
+
+function fetchListPage(board, offset) {
+    return requestBoard(`${boardApiUrl(board)}/jobs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ appliedFacets: {}, limit: LIST_PAGE_SIZE, offset, searchText: '' }),
+    });
+}
+
+/**
+ * One company's India jobs, or null when the board is gone. Workday lists 20 jobs
+ * at a time and only the first page carries a reliable total.
+ */
+async function readWorkdayBoard(board) {
+    const firstPage = await fetchListPage(board, 0);
+    if (!firstPage) return null;
+    const total = firstPage.total || 0;
+
+    if (total === 0) return [];
+
+    const indiaJobs = assertJobList(firstPage.jobPostings, 'jobPostings').filter(isIndiaJob);
+    let readError = null;
+    try {
+        for (let offset = LIST_PAGE_SIZE; offset < total; offset += LIST_PAGE_SIZE) {
+            await sleep(LIST_PAGE_DELAY_MILLISECONDS);
+            const listPage = await fetchListPage(board, offset);
+            indiaJobs.push(...assertJobList(listPage?.jobPostings, 'jobPostings').filter(isIndiaJob));
+        }
+    } catch (error) {
+        readError = error.message; // keep what was listed before the board broke off
+    }
+
+    if (indiaJobs.length > 0) {
+        console.log(`[Workday] ${board.company} (${board.name}): ${indiaJobs.length} matching jobs (${total} total)`);
+    }
+    const jobs = indiaJobs.map((job) => ({
+        ...job, _company: board.company, _instance: board.instance, _site: board.site, _companyName: board.name,
+    }));
+    return { jobs, readError };
+}
 
 export const workdayConfig = {
     siteName: 'Workday Jobs',
     companyBoards,
-    _allJobsQueue: [],
-    _initialized: false,
     needsDescriptionScraping: true,
 
-    async initialize() {
-        if (this._initialized) return;
-        console.log(`[Workday] Fetching jobs from ${this.companyBoards.length} companies...`);
-        let indiaJobsTotal = 0;
-        let successCount = 0;
-        let failCount = 0;
-        let emptyCount = 0;
-        for (const board of this.companyBoards) {
-            const { company, instance, site, name } = board;
-            const baseUrl = `https://${company}.${instance}.myworkdayjobs.com`;
-            const listUrl = `${baseUrl}/wday/cxs/${company}/${site}/jobs`;
-            let jobs = [];
-            let total = 0;
-            let offset = 0;
-            const limit = 20;
-            let indiaJobs = [];
-            try {
-                // Initial fetch to get total
-                const controller = new AbortController();
-                const timeout = setTimeout(() => controller.abort(), 30000);
-                const res = await fetch(listUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                    },
-                    body: JSON.stringify({ appliedFacets: {}, limit, offset, searchText: '' }),
-                    signal: controller.signal,
-                });
-                clearTimeout(timeout);
-                if (!res.ok) {
-                    failCount++;
-                    console.log(`[Workday] ❌ ${company} (${name}): ${res.status} — skipping`);
-                    continue;
-                }
-                const data = await res.json();
-                total = data.total || 0;
-                if (!total) {
-                    emptyCount++;
-                    continue;
-                }
-                // Paginate
-                let page = 0;
-                while (offset < total) {
-                    if (page > 0) await new Promise(r => setTimeout(r, 200));
-                    const controllerPage = new AbortController();
-                    const timeoutPage = setTimeout(() => controllerPage.abort(), 30000);
-                    const resp = page === 0 ? res : await fetch(listUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                        },
-                        body: JSON.stringify({ appliedFacets: {}, limit, offset, searchText: '' }),
-                        signal: controllerPage.signal,
-                    });
-                    clearTimeout(timeoutPage);
-                    if (!resp.ok) break;
-                    const pageData = page === 0 ? data : await resp.json();
-                    const pageJobs = (pageData.jobPostings || []).map(j => ({ ...j, _company: company, _instance: instance, _site: site, _companyName: name }));
-                    jobs.push(...pageJobs);
-                    offset += limit;
-                    page++;
-                }
-                // Filter for India jobs
-                const indianCities = [
-                    'bangalore', 'bengaluru', 'mumbai', 'delhi', 'new delhi',
-                    'hyderabad', 'pune', 'chennai', 'noida', 'gurgaon', 'gurugram',
-                    'kolkata', 'ahmedabad', 'jaipur', 'lucknow', 'chandigarh',
-                    'indore', 'nagpur', 'coimbatore', 'kochi', 'cochin',
-                    'thiruvananthapuram', 'trivandrum', 'visakhapatnam', 'vizag',
-                    'bhubaneswar', 'mangalore', 'mysore', 'mysuru', 'vadodara',
-                    'surat', 'patna', 'ranchi', 'guwahati', 'bhopal'
-                ];
-                indiaJobs = jobs.filter(j => {
-                    const loc = (j.locationsText || '').toLowerCase();
-                    return loc.includes('india') || indianCities.some(city => loc.includes(city));
-                });
-                if (indiaJobs.length > 0) {
-                    console.log(`[Workday] ✅ ${company} (${name}): ${indiaJobs.length} India jobs (${total} total)`);
-                    this._allJobsQueue.push(...indiaJobs);
-                    indiaJobsTotal += indiaJobs.length;
-                    successCount++;
-                } else {
-                    console.log(`[Workday]    ${company} (${name}): ${total} jobs, 0 in India`);
-                    emptyCount++;
-                }
-                await new Promise(r => setTimeout(r, 500));
-            } catch (err) {
-                failCount++;
-                console.log(`[Workday] ❌ ${company} (${name}): ${err?.message || err}`);
-            }
-        }
-        console.log(`[Workday] ✅ Summary: ${successCount} companies with India jobs, ${failCount} failed, ${emptyCount} empty`);
-        console.log(`[Workday] 📊 Total India jobs queued: ${indiaJobsTotal}`);
-        this._initialized = true;
-    },
-
-    async fetchPage(offset, limit) {
-        if (!this._initialized) await this.initialize();
-        const jobs = this._allJobsQueue.slice(offset, offset + limit);
-        return { jobs, total: this._allJobsQueue.length };
-    },
-
-    getJobs(data) {
-        return data.jobs || [];
-    },
-
-    getTotal(data) {
-        return data.total || 0;
-    },
+    ...createCompanyPages({
+        companies: companyBoards,
+        readCompany: readWorkdayBoard,
+        delayMilliseconds: COMPANY_DELAY_MILLISECONDS,
+    }),
 
     extractJobID(job) {
         // Prefix with workday_{companySlug}_
@@ -153,35 +108,25 @@ export const workdayConfig = {
         return null;
     },
 
+    /** The description and apply link, fetched only for new jobs. Throws when unreadable. */
     async getDetails(rawJob, sessionHeaders) {
         const { _company, _instance, _site, externalPath, _companyName } = rawJob;
         if (!_company || !_instance || !_site || !externalPath) return null;
-        const baseUrl = `https://${_company}.${_instance}.myworkdayjobs.com`;
-        const detailUrl = `${baseUrl}/wday/cxs/${_company}/${_site}${externalPath}`;
-        try {
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 30000);
-            const res = await fetch(detailUrl, {
-                method: 'GET',
-                headers: { 'Accept': 'application/json', ...(sessionHeaders || {}) },
-                signal: controller.signal,
-            });
-            clearTimeout(timeout);
-            if (!res.ok) return null;
-            const data = await res.json();
-            const info = data.jobPostingInfo || {};
-            const hiringOrg = data.hiringOrganization || {};
-            return {
-                Description: info.jobDescription || null,
-                DescriptionPlain: StripHtml(info.jobDescription || ''),
-                ApplicationURL: info.externalUrl || null,
-                DirectApplyURL: info.externalUrl || null,
-                ContractType: info.timeType || null,
-                PostedDate: info.startDate ? new Date(info.startDate) : null,
-                Company: hiringOrg.name || _companyName,
-            };
-        } catch (err) {
-            return null;
-        }
+        const board = { company: _company, instance: _instance, site: _site };
+        const data = await requestBoard(`${boardApiUrl(board)}${externalPath}`, {
+            headers: { 'Accept': 'application/json', ...(sessionHeaders || {}) },
+        });
+        if (!data) return null;
+        const info = data.jobPostingInfo || {};
+        const hiringOrg = data.hiringOrganization || {};
+        return {
+            Description: info.jobDescription || null,
+            DescriptionPlain: StripHtml(info.jobDescription || ''),
+            ApplicationURL: info.externalUrl || null,
+            DirectApplyURL: info.externalUrl || null,
+            ContractType: info.timeType || null,
+            PostedDate: info.startDate ? new Date(info.startDate) : null,
+            Company: hiringOrg.name || _companyName,
+        };
     },
 };
