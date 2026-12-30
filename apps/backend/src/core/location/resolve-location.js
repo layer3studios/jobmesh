@@ -49,7 +49,7 @@ const isKnownPlace = (segment) => findCities(segment).length > 0 || findRegions(
 /** "Hyderabad-Waverock" and "Chennai ITEC" → the city; anything else is returned as it was. */
 function dropCampus(segment) {
   if (isKnownPlace(segment)) return segment;
-  const words = segment.split(/[\s-]+/);
+  const words = segment.replace(/['’]s(?!\p{L})/gu, '').split(/[\s-]+/); // "Bengaluru's Whitefield"
   for (let wordCount = words.length - 1; wordCount > 0; wordCount -= 1) {
     const start = words.slice(0, wordCount).join(' ');
     if (findCities(start).some((city) => city.population >= BIG_CITY_POPULATION)) return start;
@@ -121,7 +121,8 @@ function resolveSegments(segments) {
   if (segments.length === 1 && countryCode && findRegions(segments[0]).length > 0
     && uniqueCountries(findRegions(segments[0])).some((code) => code !== countryCode)) countryCode = null;
 
-  const remaining = segments.filter((segment) => !countrySegments.includes(segment) || findCities(segment)
+  // "APAC" is an area here, not the town of Apac in Uganda.
+  const remaining = segments.filter((segment) => !isVagueArea(segment)).filter((segment) => !countrySegments.includes(segment) || findCities(segment)
     .some((city) => city.countryCode === countryCode && toPlaceKey(city.name) === toPlaceKey(segment)));
   countryCode ??= remaining.map((segment) => readCode(segment, remaining.filter((other) => other !== segment)))
     .find(Boolean) ?? null;

@@ -7,6 +7,8 @@ import { AbortController } from 'abort-controller';
 
 import { createJobModel } from '../../models/shared/job-model.js';
 import { selectMapper } from './mappers/index.js';
+import { isEnglishPosting } from '../jobFacts/language.js';
+import { toSentences } from '../jobFacts/posting-text.js';
 import { isSpamOrIrrelevant, isTechRole, inferExperienceLevel } from './filters.js';
 
 const PAGE_FETCH_TIMEOUT_MS = 30_000;
@@ -80,17 +82,27 @@ function mapJob(rawJob, siteConfig) {
       Description: siteConfig.extractDescription(rawJob),
       ApplicationURL: siteConfig.extractURL(rawJob),
       PostedDate: siteConfig.extractPostedDate ? siteConfig.extractPostedDate(rawJob) : null,
+      ...siteConfig.extractExtraFields?.(rawJob),
     };
   }
 
   return siteConfig.mapper ? siteConfig.mapper(rawJob) : null;
 }
 
+/** False for a posting that is not in English. JobMesh lists English-language jobs only. */
+function isInEnglish(job) {
+  return isEnglishPosting(job.JobTitle, toSentences(job.Description).join(' '), job.sourceLanguage);
+}
+
 /**
- * Process a single raw job from a site config.
- * Returns a saveable IJob, or null when rejected/duplicate.
+ * Process a single raw job from a site config. Returns a saveable IJob, or null when
+ * it is rejected or already saved.
+ *
+ * @param {object} pageRecord what the page showed, filled in as jobs are read:
+ *   `postedDates` (Map of JobID → posted date or null, one entry per listed job) and
+ *   `skippedJobIds` (jobs turned down only after their own page was requested)
  */
-export async function processJob(rawJob, siteConfig, existingIDs, sessionHeaders, seenInRun) {
+export async function processJob(rawJob, siteConfig, existingIDs, sessionHeaders, pageRecord) {
   // 1. Pre-filter from config
   if (siteConfig.preFilter && !siteConfig.preFilter(rawJob)) return null;
 
@@ -98,7 +110,7 @@ export async function processJob(rawJob, siteConfig, existingIDs, sessionHeaders
   let mapped = mapJob(rawJob, siteConfig);
   if (!mapped?.JobID) return null;
 
-  if (seenInRun instanceof Set) seenInRun.add(mapped.JobID);
+  pageRecord.postedDates.set(mapped.JobID, mapped.PostedDate ?? null);
 
   // 3. Skip if already in DB
   if (existingIDs.has(mapped.JobID)) return null;
@@ -130,7 +142,7 @@ export async function processJob(rawJob, siteConfig, existingIDs, sessionHeaders
       try {
         const details = await siteConfig.getDetails(rawJob, sessionHeaders);
         if (details?.skip) {
-          console.log(`[${siteConfig.siteName}] getDetails returned skip`);
+          pageRecord.skippedJobIds.push(mapped.JobID);
           return null;
         }
         if (details) Object.assign(mapped, details);
@@ -144,6 +156,11 @@ export async function processJob(rawJob, siteConfig, existingIDs, sessionHeaders
   }
 
   if (!mapped.Description) return null;
+  if (!isInEnglish(mapped)) {
+    console.log(`[filter] not in English: ${mapped.JobTitle}`);
+    pageRecord.skippedJobIds.push(mapped.JobID);
+    return null;
+  }
 
   mapped.Status = 'active';
   return createJobModel(mapped, siteConfig.siteName);

@@ -9,6 +9,7 @@
     "scrape": "node src/tasks/runScraper.js",
     "audit:assignments": "node src/scripts/audit-assignments.js",
     "migrate:auto-tags": "node scripts/migrate-auto-tags.js",
+    "migrate:job-facts": "node src/tasks/migrate-job-facts-script.js",
     "migrate:clean-descriptions": "node scripts/migrate-clean-descriptions.js",
     "test:backend": "node --test --test-concurrency=1 \"tests/**/*.test.js\"",
     "test": "npm run test:backend"

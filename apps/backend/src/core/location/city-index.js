@@ -3,7 +3,7 @@
 // Read once, on first use: about 32,000 rows.
 
 import { readFileSync } from 'node:fs';
-import { CITY_ALIASES } from '../../Db/jobs/city-canonical.js';
+import { CITY_ALIASES } from './india-city-spellings.js';
 import { toPlaceKey } from './country-names.js';
 
 const DATA_FILE = new URL('../../data/cities.tsv', import.meta.url);
@@ -88,6 +88,12 @@ const toRegions = (entries = []) => entries.map((entry) => {
   const [countryCode, region] = entry.split('|');
   return { countryCode, region };
 });
+
+/** The names a city is stored under: "Bangalore" → ["Bengaluru"]. An unknown name is kept as it is. */
+export function findCityNames(name) {
+  const cityNames = new Set(findCities(name).map((city) => city.name));
+  return cityNames.size > 0 ? [...cityNames] : [name];
+}
 
 /** Regions a phrase can mean: a name in any case, or a code in capitals ("TX", "NSW"). */
 export function findRegions(phrase) {

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveLocation } from '../../../src/core/location/resolve-location.js';
 import { findCities } from '../../../src/core/location/city-index.js';
-import { CITY_ALIASES } from '../../../src/Db/jobs/city-canonical.js';
+import { CITY_ALIASES } from '../../../src/core/location/india-city-spellings.js';
 
 const placesOf = (text) => resolveLocation(text).places.map(({ countryCode, city }) => (city ? `${countryCode}:${city}` : countryCode));
 

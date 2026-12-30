@@ -7,17 +7,19 @@
 
 import { col } from '../connection.js';
 import { notifyChangedJobPages } from '../../services/seo/changed-job-pages-service.js';
+import { NOT_ENGLISH_REASON } from './job-expiry-queries.js';
+import { getListedDate } from '../../core/jobFacts/index.js';
 
 const JOBS = 'jobs';
 const SIGHTING_BATCH_SIZE = 500;
 
 /**
  * Re-open the expired jobs in this batch: being on the board is proof they are
- * open. Admin-hidden jobs are left exactly as they are.
+ * open. Admin-hidden jobs, and jobs closed because they are not in English, stay closed.
  */
 async function reopenListedJobs(jobs, sightedJobs, seenAt) {
   const expiredJobs = await jobs
-    .find({ ...sightedJobs, Status: 'expired', adminHiddenAt: null }, { projection: { _id: 1 } })
+    .find({ ...sightedJobs, Status: 'expired', adminHiddenAt: null, expiredReason: { $ne: NOT_ENGLISH_REASON } }, { projection: { _id: 1 } })
     .toArray();
   if (expiredJobs.length === 0) return 0;
 
@@ -54,4 +56,31 @@ export async function recordJobSightings(siteName, jobIds, seenAt = new Date()) 
   }
   if (reopenedCount > 0) console.log(`[${siteName}] Re-opened ${reopenedCount} jobs that are listed again.`);
   return reopenedCount;
+}
+
+/**
+ * Give known jobs the posted date they were saved without. Ashby and Greenhouse dates
+ * were not read for a long time. A date that is already there is never replaced.
+ *
+ * @param {string} siteName
+ * @param {Map<string, Date|null>} postedDates JobID → posted date, for one page
+ * @returns {Promise<number>} jobs given a date
+ */
+export async function fillMissingPostedDates(siteName, postedDates) {
+  const jobs = await col(JOBS);
+  const datedJobIds = [...postedDates].filter(([, postedDate]) => postedDate && !Number.isNaN(new Date(postedDate).getTime())).map(([jobId]) => jobId);
+  let filledCount = 0;
+  for (let start = 0; start < datedJobIds.length; start += SIGHTING_BATCH_SIZE) {
+    const undatedJobs = await jobs.find(
+      { sourceSite: siteName, JobID: { $in: datedJobIds.slice(start, start + SIGHTING_BATCH_SIZE) }, PostedDate: null },
+      { projection: { JobID: 1 } },
+    ).toArray();
+    if (undatedJobs.length === 0) continue;
+    const result = await jobs.bulkWrite(undatedJobs.map(({ _id, JobID }) => {
+      const PostedDate = new Date(postedDates.get(JobID));
+      return { updateOne: { filter: { _id, PostedDate: null }, update: { $set: { PostedDate, listedAt: getListedDate({ PostedDate }) } } } };
+    }), { ordered: false });
+    filledCount += result.modifiedCount;
+  }
+  return filledCount;
 }

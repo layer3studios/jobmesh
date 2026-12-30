@@ -50,23 +50,35 @@ export const JOB_ID_UNIQUE_INDEX_OPTIONS = {
   name: JOB_ID_UNIQUE_INDEX_NAME,
 };
 
+/**
+ * One index per feed filter, each ending in the feed's order. Mongo then walks straight
+ * to the newest matching jobs and stops at the page size, instead of reading every match
+ * and sorting it. With several filters it uses the best one and checks the rest.
+ */
+const NEWEST_FIRST = { listedAt: -1, _id: -1 };
+export const FEED_INDEX_KEYS = [
+  { Status: 1, ...NEWEST_FIRST },
+  { Status: 1, entryLevelRank: 1, ...NEWEST_FIRST },
+  { Status: 1, 'places.countryCode': 1, ...NEWEST_FIRST },
+  { Status: 1, 'places.city': 1, 'places.countryCode': 1, ...NEWEST_FIRST },
+  { Status: 1, workMode: 1, ...NEWEST_FIRST },
+  { Status: 1, applyScope: 1, ...NEWEST_FIRST },
+  { Status: 1, applyCountryCodes: 1, ...NEWEST_FIRST },
+  { Status: 1, visaSponsorship: 1, ...NEWEST_FIRST },
+  { Status: 1, opportunityType: 1, ...NEWEST_FIRST },
+  { Status: 1, payCurrency: 1, payYearlyMaximum: 1 },
+];
+
 /** Idempotent index setup. Called from server boot. */
 export async function ensureJobIndexes() {
   const jobs = await col('jobs');
   await safeCreateIndex(jobs, { JobID: 1 }, JOB_ID_UNIQUE_INDEX_OPTIONS);
   await safeCreateIndex(jobs, { Status: 1, PostedDate: -1 });
-  // The feed's ordering index. Every unsearched request sorts on
-  // { shuffleKey: 1, _id: 1 }, so without this Mongo sorts the whole filtered
-  // set in memory — on a shared-tier cluster that is the most expensive thing
-  // the read path could do. Status leads because every feed query filters on
-  // it, which lets one index serve the match and the sort together.
-  await safeCreateIndex(jobs, { Status: 1, shuffleKey: 1, _id: 1 });
+  for (const keys of FEED_INDEX_KEYS) await safeCreateIndex(jobs, keys);
   await safeCreateIndex(jobs, { Status: 1, Company: 1 });
   await safeCreateIndex(jobs, { Status: 1, 'autoTags.roleCategory': 1 });
   await safeCreateIndex(jobs, { Status: 1, 'autoTags.experienceBand': 1 });
   await safeCreateIndex(jobs, { Status: 1, 'autoTags.techStack': 1 });
-  await safeCreateIndex(jobs, { Status: 1, WorkplaceType: 1 });
-  await safeCreateIndex(jobs, { Status: 1, SalaryMin: 1, SalaryMax: 1 });
   // scrapedAt and ATSPlatform carried indexes that nothing filtered on — scrapedAt
   // only ever appears as a SECONDARY sort key (unusable without a matching leading
   // key) and ATSPlatform is written but never queried.

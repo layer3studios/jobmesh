@@ -36,7 +36,15 @@ export const FEED_PROJECTION = {
   // Salary FAQ on /tech-jobs pages compares yearly figures only.
   SalaryInterval: 1,
   Status: 1, isEntryLevel: 1, autoTags: 1,
-  scrapedAt: 1, createdAt: 1,
+  scrapedAt: 1, createdAt: 1, listedAt: 1,
+  // Facts read from the posting (core/jobFacts), each with the words that prove it.
+  places: 1, countryCode: 1, city: 1, locationQuote: 1,
+  workMode: 1, workModeQuote: 1,
+  applyScope: 1, applyCountryCodes: 1, applyQuote: 1,
+  visaSponsorship: 1, visaSponsorshipQuote: 1,
+  entryLevel: 1, entryLevelQuote: 1, opportunityType: 1,
+  payCurrency: 1, payPeriod: 1, payMinimum: 1, payMaximum: 1,
+  payYearlyMinimum: 1, payYearlyMaximum: 1, payQuote: 1,
   // Client-side skill matching only — never rendered as prose.
   DescriptionPlain: 1,
 };

@@ -20,11 +20,10 @@ export async function loadAllExistingIDs() {
   const map = new Map();
   await Promise.all(SITES_CONFIG.map(async (cfg) => {
     if (!cfg?.siteName) return;
-    const docs = await jobs.find(
-      { sourceSite: cfg.siteName },
-      { projection: { JobID: 1 } },
-    ).toArray();
-    const ids = new Set(docs.map(d => d.JobID));
+    // Read with a cursor: only the IDs are kept, never the documents.
+    const ids = new Set();
+    const cursor = jobs.find({ sourceSite: cfg.siteName }, { projection: { _id: 0, JobID: 1 } });
+    for await (const { JobID } of cursor) ids.add(JobID);
     map.set(cfg.siteName, ids);
     console.log(`[${cfg.siteName}] ${ids.size} existing jobs.`);
   }));
@@ -80,18 +79,6 @@ export async function saveJobs(rawJobs) {
             updatedAt: now,
             scrapedAt: now,
             lastSeenAt: now,
-            // The feed's ordering key. A date sort advertises staleness: filter
-            // to one skill and city, see that the newest match is three weeks
-            // old, and a board with thousands of live jobs looks abandoned.
-            //
-            // It has to be a STORED key rather than no sort at all. Without a
-            // stable sort Mongo's natural order can differ between the page-1
-            // and page-2 queries, so the same job appears twice and another is
-            // never shown — worse for a visitor than staleness. Assigned once
-            // at insert, so paging is consistent for as long as the job lives,
-            // while the order of the board as a whole still turns over as
-            // inventory does (about 960 new jobs a day).
-            shuffleKey: Math.random(),
           },
         },
         upsert: true,

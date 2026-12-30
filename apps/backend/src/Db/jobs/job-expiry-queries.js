@@ -19,6 +19,8 @@ const STALE_AFTER_DAYS = 7;
 const MILLISECONDS_PER_DAY = 86_400_000;
 
 export const NOT_SEEN_REASON = 'not seen in crawl';
+/** Being listed on its board does not re-open one of these. */
+export const NOT_ENGLISH_REASON = 'not in English';
 export const STALE_REASON = 'stale — no refresh in 7 days';
 
 /** A test for "this saved job belongs to a board that was not fully read". */
