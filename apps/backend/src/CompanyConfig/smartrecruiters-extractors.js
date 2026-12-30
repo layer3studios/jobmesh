@@ -3,6 +3,7 @@
 // smartRecruitersConfig.js (section 2).
 
 import { StripHtml } from '../utils.js';
+import { addCountryName } from '../core/source-location-helpers.js';
 
 const DESCRIPTION_SECTIONS = ['companyDescription', 'jobDescription', 'qualifications', 'additionalInformation'];
 
@@ -12,6 +13,19 @@ export function assembleDescription(sections) {
         .filter((sectionName) => sections?.[sectionName]?.text)
         .map((sectionName) => `${sections[sectionName].title || sectionName}\n${StripHtml(sections[sectionName].text)}`)
         .join('\n\n');
+}
+
+/** "Suzhou, Jiangsu, China", built from the parts when the company gives no full text. */
+export function readSmartRecruitersLocation(job) {
+    const { fullLocation, city, region, country, remote } = job.location ?? {};
+    const place = addCountryName(fullLocation || [city, region].filter(Boolean).join(', '), country?.toUpperCase());
+    return place || (remote ? 'Remote' : null);
+}
+
+function readWorkplace({ remote, hybrid } = {}) {
+    if (hybrid) return 'hybrid';
+    if (remote) return 'remote';
+    return null; // the API answers false for "not said" too, so on-site is never assumed
 }
 
 const smartRecruitersExtractors = {
@@ -34,8 +48,19 @@ const smartRecruitersExtractors = {
     },
 
     extractLocation(job) {
-        const loc = job.location || {};
-        return loc.fullLocation || [loc.city, loc.region, loc.country?.toUpperCase()].filter(Boolean).join(', ') || 'India';
+        return readSmartRecruitersLocation(job);
+    },
+
+    /** The fields the readers above have no place for. */
+    extractExtraFields(job) {
+        return {
+            AllLocations: [readSmartRecruitersLocation(job)].filter(Boolean),
+            Department: job.department?.label || null,
+            ContractType: job.typeOfEmployment?.id === 'intern' ? 'Internship' : job.typeOfEmployment?.label || null,
+            WorkplaceType: readWorkplace(job.location),
+            sourceSeniority: job.experienceLevel?.id || null,
+            sourceLanguage: job.language?.code || null,
+        };
     },
 
     // The list carries neither of these; getDetails fills both for new jobs.

@@ -1,27 +1,18 @@
-import { isTargetLocation } from '../core/target-countries.js';
+import { hasTargetLocation } from '../core/target-countries.js';
 import { requestBoard, assertJobList } from '../core/board-request-helpers.js';
 import { createCompanyPages } from '../core/company-page-helpers.js';
 import { companyBoardNames } from './ashby-boards.js';
-import { ashbyExtractors } from './ashby-extractors.js';
+import { ashbyExtractors, readAshbyLocations } from './ashby-extractors.js';
 
 const BASE_URL = 'https://api.ashbyhq.com/posting-api/job-board';
 const COMPANY_DELAY_MILLISECONDS = 300;
 
-// Delegates to core/target-countries.js. This used to be a private copy of
-// an Indian city list — one of four such copies — so enabling a country
-// meant editing every ATS config and the shared prefilter besides.
-function hasIndiaLocation(job) {
-    if (job.location && isTargetLocation(job.location)) return true;
-    const secondary = Array.isArray(job.secondaryLocations) ? job.secondaryLocations : [];
-    return secondary.some((loc) => isTargetLocation(loc?.location));
-}
-
 /** One company's jobs in the target countries, or null when the board is gone. */
 async function readAshbyBoard(boardName) {
-    const board = await requestBoard(`${BASE_URL}/${boardName}`);
+    const board = await requestBoard(`${BASE_URL}/${boardName}?includeCompensation=true`);
     if (!board) return null;
     const jobs = assertJobList(board.jobs, 'jobs');
-    const targetJobs = jobs.filter(hasIndiaLocation);
+    const targetJobs = jobs.filter((job) => hasTargetLocation(readAshbyLocations(job)));
     if (targetJobs.length > 0) {
         console.log(`[Ashby] ${boardName}: ${targetJobs.length} matching jobs (${jobs.length} total)`);
     }
@@ -33,7 +24,6 @@ export const ashbyConfig = {
     baseUrl: BASE_URL,
 
     companyBoardNames,
-    hasIndiaLocation,
 
     ...createCompanyPages({
         companies: companyBoardNames,

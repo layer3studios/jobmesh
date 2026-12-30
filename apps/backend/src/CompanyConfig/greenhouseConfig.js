@@ -1,4 +1,5 @@
-import { isTargetLocation } from '../core/target-countries.js';
+import { hasTargetLocation } from '../core/target-countries.js';
+import { resolveLocation } from '../core/location/resolve-location.js';
 import { requestBoard, assertJobList } from '../core/board-request-helpers.js';
 import { createCompanyPages } from '../core/company-page-helpers.js';
 import { companyBoardTokens } from './greenhouse-boards.js';
@@ -6,12 +7,21 @@ import { companyBoardTokens } from './greenhouse-boards.js';
 const BASE_URL = 'https://boards-api.greenhouse.io/v1/boards';
 const COMPANY_DELAY_MILLISECONDS = 500;
 
+/** The job's own place, or its offices when that names nowhere ("Remote", "Hybrid"). */
+export function readGreenhouseLocations(job) {
+    const ownLocation = job.location?.name || '';
+    if (resolveLocation(ownLocation).namesSomewhere) return [ownLocation];
+    const offices = Array.isArray(job.offices) ? job.offices : [];
+    return [ownLocation, ...offices.map((office) => office.location?.name || office.location || office.name)]
+        .filter((text) => typeof text === 'string' && text);
+}
+
 /** One company's jobs in the target countries, or null when the board is gone. */
 async function readGreenhouseBoard(boardToken) {
-    const board = await requestBoard(`${BASE_URL}/${boardToken}/jobs?content=true`);
+    const board = await requestBoard(`${BASE_URL}/${boardToken}/jobs?content=true&pay_transparency=true`);
     if (!board) return null;
     const jobs = assertJobList(board.jobs, 'jobs');
-    const targetJobs = jobs.filter((job) => isTargetLocation(job.location?.name || ''));
+    const targetJobs = jobs.filter((job) => hasTargetLocation(readGreenhouseLocations(job)));
     if (targetJobs.length > 0) {
         console.log(`[Greenhouse] ${boardToken}: ${targetJobs.length} matching jobs (${jobs.length} total)`);
     }
@@ -62,7 +72,7 @@ export const greenhouseConfig = {
     
     // Extract location
     extractLocation(job) {
-        return job.location?.name || 'India';
+        return readGreenhouseLocations(job).join('; ') || null;
     },
     
     // Extract description
@@ -75,15 +85,8 @@ export const greenhouseConfig = {
         return job.absolute_url;
     },
     
-    // Extract posted date
+    // updated_at moves with every edit, so it is never used as the posted date.
     extractPostedDate(job) {
-        return job.updated_at;
+        return job.first_published || null;
     },
-    
-    // Check if location is in India
-    // Delegates to core/target-countries.js. The old version matched /in/,
-    // which treated any location containing the word "in" as Indian.
-    isIndiaLocation(location) {
-        return isTargetLocation(location);
-    }
 };

@@ -6,6 +6,18 @@
 // Exported as one object the adapter spreads, so the exported config keeps the
 // exact shape scraperEngine already reads.
 
+import { getCompanyLocations } from '../core/source-location-helpers.js';
+
+/** Every place a Lever job lists. Its country field describes the main one. */
+export function readLeverLocations(job) {
+  const mainLocation = job.categories?.location;
+  const others = Array.isArray(job.categories?.allLocations) ? job.categories.allLocations : [];
+  return getCompanyLocations([
+    { text: mainLocation, country: job.country },
+    ...others.filter((text) => text !== mainLocation).map((text) => ({ text })),
+  ]);
+}
+
 const leverExtractors = {
   /**
    * Extract unique job ID
@@ -43,28 +55,7 @@ const leverExtractors = {
   /**
    * Extract location(s)
    */
-  extractLocation: (job) => {
-    const locations = [];
-    
-    if (job.categories && job.categories.location) {
-      locations.push(job.categories.location);
-    }
-    
-    if (job.categories && job.categories.allLocations && Array.isArray(job.categories.allLocations)) {
-      for (const loc of job.categories.allLocations) {
-        if (!locations.includes(loc)) {
-          locations.push(loc);
-        }
-      }
-    }
-    
-    if (job.workplaceType && job.workplaceType !== 'unspecified' && job.workplaceType !== 'on-site') {
-      const workplaceLabel = job.workplaceType.charAt(0).toUpperCase() + job.workplaceType.slice(1);
-      locations.push(workplaceLabel);
-    }
-    
-    return locations.length > 0 ? locations.join(', ') : 'Location not specified';
-  },
+  extractLocation: (job) => readLeverLocations(job).join('; ') || null,
 
   /**
    * Extract description
@@ -99,9 +90,7 @@ const leverExtractors = {
   /**
    * Extract posting date
    */
-  extractPostedDate: (job) => {
-    return null;
-  },
+  extractPostedDate: (job) => job.createdAt ?? null,
 };
 
 export { leverExtractors };

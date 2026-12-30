@@ -1,24 +1,12 @@
 import { companyTargets } from './personio-companies.js';
 import { XMLParser } from 'fast-xml-parser';
 import { StripHtml, SanitizeHtml } from '../utils.js';
-import { isIndiaString } from '../core/Locationprefilters.js';
+import { hasTargetLocation } from '../core/target-countries.js';
 import { requestBoard } from '../core/board-request-helpers.js';
 import { createCompanyPages } from '../core/company-page-helpers.js';
 
 const COMPANY_DELAY_MILLISECONDS = 500;
 const FEED_ELEMENT = 'workzag-jobs';
-
-// ─── Seniority mapping (Personio → JobMesh ExperienceLevel) ───────────────
-const SENIORITY_MAP = {
-    'student':       'Entry Level',
-    'entry-level':   'Entry Level',
-    'experienced':   'Mid Level',
-    'lead':          'Senior',
-    'senior':        'Senior',
-    'manager':       'Manager',
-    'director':      'Leadership',
-    'executive':     'Leadership',
-};
 
 // ─── Schedule mapping ─────────────────────────────────────────────────────
 const SCHEDULE_MAP = {
@@ -54,18 +42,14 @@ function assembleDescription(jobDescriptionsBlock, asHtml) {
         .join('\n\n');
 }
 
-// ─── India detection ─────────────────────────────────────────────────────
+// ─── Locations ───────────────────────────────────────────────────────────
 function collectAllOffices(job) {
     const extras = job.additionalOffices?.office;
     return [job.office, ...(Array.isArray(extras) ? extras : [extras])]
         .filter((office) => typeof office === 'string' && office);
 }
 
-function isIndiaJob(job) {
-    return collectAllOffices(job).some((office) => isIndiaString(office));
-}
-
-/** One company's India jobs from its XML feed, or null when the feed is gone. */
+/** One company's jobs in the target countries from its XML feed, or null when the feed is gone. */
 async function readPersonioFeed({ subdomain, tld }) {
     const xmlText = await requestBoard(`https://${subdomain}.jobs.personio.${tld}/xml?language=en`, {
         headers: { 'Accept': 'application/xml,text/xml' },
@@ -79,11 +63,11 @@ async function readPersonioFeed({ subdomain, tld }) {
     if (!Object.hasOwn(feed, FEED_ELEMENT)) throw new Error('response is not a Personio job feed');
     const positions = feed[FEED_ELEMENT]?.position || [];
 
-    const indiaJobs = positions.filter(isIndiaJob);
-    if (indiaJobs.length > 0) {
-        console.log(`[Personio] ${subdomain}: ${indiaJobs.length} matching jobs (${positions.length} total)`);
+    const targetJobs = positions.filter((job) => hasTargetLocation(collectAllOffices(job)));
+    if (targetJobs.length > 0) {
+        console.log(`[Personio] ${subdomain}: ${targetJobs.length} matching jobs (${positions.length} total)`);
     }
-    return indiaJobs.map((job) => ({ ...job, _subdomain: subdomain, _tld: tld }));
+    return targetJobs.map((job) => ({ ...job, _subdomain: subdomain, _tld: tld }));
 }
 
 export const personioConfig = {
@@ -91,7 +75,6 @@ export const personioConfig = {
     baseUrl: null, // not used — each company has its own subdomain
 
     companyTargets,
-    isIndiaJob,
 
     ...createCompanyPages({
         companies: companyTargets,
@@ -120,7 +103,17 @@ export const personioConfig = {
     },
 
     extractLocation(job) {
-        return job.office || 'India';
+        return collectAllOffices(job).join('; ') || null;
+    },
+
+    /** The fields the readers above have no place for. */
+    extractExtraFields(job) {
+        return {
+            AllLocations: collectAllOffices(job),
+            Department: job.department || null,
+            ContractType: job.employmentType === 'intern' ? 'Internship' : SCHEDULE_MAP[job.schedule] ?? null,
+            sourceSeniority: job.seniority || null,
+        };
     },
 
     extractDescription(job) {

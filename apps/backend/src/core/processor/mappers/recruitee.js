@@ -1,5 +1,7 @@
 // FILE: src/core/processor/mappers/recruitee.js
 import { validatePostedDate } from '../filters.js';
+import { readRecruiteeLocations } from '../../../CompanyConfig/recruiteeConfig.js';
+import { normalizePayPeriod } from './mapper-helpers.js';
 
 const EMPLOYMENT_MAP = {
   fulltime: 'Full-time',
@@ -24,21 +26,7 @@ export function mapRecruiteeJob(raw, companyName, sourceSite) {
     postedDate = validatePostedDate(raw.created_at, `Recruitee/${raw.id}/created_at`);
   }
 
-  const allLocs = Array.isArray(raw.locations)
-    ? raw.locations
-        .map(loc => [loc.city, loc.state, loc.country].filter(Boolean).join(', '))
-        .filter(Boolean)
-    : [];
-
-  let primaryLoc = null;
-  if (Array.isArray(raw.locations) && raw.locations.length > 0) {
-    const indiaLoc = raw.locations.find(loc =>
-      loc?.country_code === 'IN'
-      || (loc?.country && String(loc.country).toLowerCase() === 'india'),
-    );
-    const chosen = indiaLoc || raw.locations[0];
-    primaryLoc = [chosen?.city, chosen?.state, chosen?.country].filter(Boolean).join(', ') || null;
-  }
+  const locations = readRecruiteeLocations(raw);
 
   const descParts = [raw.description, raw.requirements].filter(Boolean);
   const descHtml = descParts.join('\n\n') || null;
@@ -54,12 +42,12 @@ export function mapRecruiteeJob(raw, companyName, sourceSite) {
     Company: raw.company_name || companyName,
     ApplicationURL: raw.careers_apply_url || raw.careers_url || null,
     DirectApplyURL: raw.careers_apply_url || null,
-    Location: primaryLoc,
-    AllLocations: allLocs,
+    Location: locations[0] ?? null,
+    AllLocations: locations,
     Department: raw.department || null,
     Team: null,
     Office: null,
-    ContractType: EMPLOYMENT_MAP[raw.employment_type_code] || raw.employment_type_code || null,
+    ContractType: EMPLOYMENT_MAP[String(raw.employment_type_code ?? '').split('_')[0]] || raw.employment_type_code || null,
     WorkplaceType: wp.workplaceType,
     IsRemote: wp.isRemote,
     Tags: Array.isArray(raw.tags) ? raw.tags : [],
@@ -72,9 +60,9 @@ export function mapRecruiteeJob(raw, companyName, sourceSite) {
     SalaryMin: raw.salary?.min ?? null,
     SalaryMax: raw.salary?.max ?? null,
     SalaryCurrency: raw.salary?.currency || null,
-    SalaryInterval: raw.salary?.period || null,
+    SalaryInterval: normalizePayPeriod(raw.salary?.period),
     SalaryInfo: null,
-    ExperienceLevel: raw.experience_code || null,
+    sourceSeniority: raw.experience_code || null,
     PostedDate: postedDate,
     sourceSite,
     ATSPlatform: 'recruitee',

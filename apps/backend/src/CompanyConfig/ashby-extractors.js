@@ -1,79 +1,50 @@
-import { isTargetLocation } from '../core/target-countries.js';
 // FILE: src/CompanyConfig/ashby-extractors.js
-// Per-field readers for one Ashby posting, plus the India string test they use.
-// Split out of ashbyConfig.js (section 2): these change when Ashby's JSON shape
-// changes, independently of the paging and fetch logic that stayed behind.
-//
-// Methods keep `this`, which still resolves to the merged config at call time --
-// extractLocation calls this.isIndiaString, and that keeps working after the spread.
+// Per-field readers for one Ashby posting. Split out of ashbyConfig.js (section 2):
+// these change when Ashby's JSON shape changes, independently of the paging logic.
 
-const ashbyExtractors = {
-    // Extract job ID
+import { getCompanyLocations } from '../core/source-location-helpers.js';
+
+/** Every place an Ashby job lists, each naming its country where Ashby gives one. */
+export function readAshbyLocations(job) {
+    const secondary = Array.isArray(job.secondaryLocations) ? job.secondaryLocations : [];
+    return getCompanyLocations([job, ...secondary].map((place) => ({
+        text: place?.location, country: place?.address?.postalAddress?.addressCountry,
+    })));
+}
+
+export const ashbyExtractors = {
+    // The last part of jobUrl is the unique ID
     extractJobID(job) {
-        // Use jobUrl as unique ID
-        const urlParts = job.jobUrl.split('/');
-        return `ashby_${job._boardName}_${urlParts[urlParts.length - 1]}`;
+        return `ashby_${job._boardName}_${job.jobUrl.split('/').at(-1)}`;
     },
-    
-    // Extract job title
+
     extractJobTitle(job) {
         return job.title;
     },
-    
-    // Extract company name
+
+    /** Board name as a readable company name. */
     extractCompany(job) {
-        // Format board name to readable company name
         return job._boardName
-            .replace(/-/g, ' ')
-            .replace(/_/g, ' ')
+            .replace(/[-_]/g, ' ')
             .split(' ')
-            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+            .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
             .join(' ');
     },
-    
-    // Extract location
+
     extractLocation(job) {
-        // Combine all India locations
-        let locations = [];
-        
-        // Add primary location if it's India
-        if (job.location && this.isIndiaString(job.location)) {
-            locations.push(job.location);
-        }
-        
-        // Add secondary India locations
-        if (job.secondaryLocations && job.secondaryLocations.length > 0) {
-            for (const secLoc of job.secondaryLocations) {
-                if (secLoc.location && this.isIndiaString(secLoc.location)) {
-                    locations.push(secLoc.location);
-                }
-            }
-        }
-        
-        return locations.length > 0 ? locations.join(', ') : 'India';
+        return readAshbyLocations(job).join('; ') || null;
     },
-    
-    // Helper to check if a location string is India-related
-    // Delegates to core/target-countries.js; see hasIndiaLocation in ashbyConfig.
-    isIndiaString(locationStr) {
-        return isTargetLocation(locationStr);
-    },
-    
-    // Extract description
+
     extractDescription(job) {
         // Prefer plain text, fallback to HTML
         return job.descriptionPlain || job.descriptionHtml || '';
     },
-    
-    // Extract URL
+
     extractURL(job) {
         return job.applyUrl || job.jobUrl;
     },
-    
-    // Extract posted date
+
     extractPostedDate(job) {
-        return job.publishedDate;
+        return job.publishedAt;
     },
 };
-
-export { ashbyExtractors };

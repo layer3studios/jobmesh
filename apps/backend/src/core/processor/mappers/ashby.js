@@ -1,5 +1,7 @@
 // FILE: src/core/processor/mappers/ashby.js
 import { validatePostedDate } from '../filters.js';
+import { readAshbyLocations } from '../../../CompanyConfig/ashby-extractors.js';
+import { normalizeWorkMode, normalizePayPeriod, toSalary } from './mapper-helpers.js';
 
 const EMPLOYMENT_MAP = {
   FullTime: 'Full-time', PartTime: 'Part-time', Intern: 'Internship',
@@ -7,24 +9,16 @@ const EMPLOYMENT_MAP = {
 };
 
 export function mapAshbyJob(raw, companyName, sourceSite) {
-  let postedDate = raw.publishedDate ? validatePostedDate(raw.publishedDate, `Ashby/${raw.id}`) : null;
-  if (!postedDate && raw.createdAt) {
-    postedDate = validatePostedDate(raw.createdAt, `Ashby/${raw.id}/createdAt`);
-  }
-
-  const allLocs = [];
-  if (raw.location) allLocs.push(raw.location);
-  if (Array.isArray(raw.secondaryLocations)) {
-    for (const sec of raw.secondaryLocations) {
-      if (sec.location && !allLocs.includes(sec.location)) allLocs.push(sec.location);
-    }
-  }
-
-  let workplaceType = null;
-  const locLower = (raw.location || '').toLowerCase();
-  if (raw.isRemote === true) workplaceType = 'remote';
-  else if (locLower.includes('hybrid')) workplaceType = 'hybrid';
-  else if (raw.isRemote === false) workplaceType = 'on-site';
+  const locations = readAshbyLocations(raw);
+  const team = raw.team?.name ?? raw.team ?? null;
+  const salaryRanges = (raw.compensation?.summaryComponents ?? [])
+    .filter((component) => component.compensationType === 'Salary')
+    .map(({ minValue, maxValue, currencyCode, interval }) => ({
+      min: minValue, max: maxValue, currency: currencyCode, period: normalizePayPeriod(interval),
+    }));
+  // isRemote is true for hybrid jobs too, so it only decides when workplaceType is absent.
+  const workplaceType = normalizeWorkMode(raw.workplaceType)
+    ?? (raw.isRemote === true ? 'remote' : null);
 
   return {
     JobID: raw.id || null,
@@ -32,24 +26,21 @@ export function mapAshbyJob(raw, companyName, sourceSite) {
     Company: companyName,
     ApplicationURL: raw.jobUrl || null,
     DirectApplyURL: raw.applyUrl || null,
-    Location: raw.location || null,
-    AllLocations: allLocs,
-    Department: raw.team?.name || null,
-    Team: raw.team?.name || null,
+    Location: locations[0] ?? null,
+    AllLocations: locations,
+    Department: raw.department || team,
+    Team: team,
     Office: null,
     ContractType: EMPLOYMENT_MAP[raw.employmentType] || raw.employmentType || null,
     WorkplaceType: workplaceType,
-    IsRemote: raw.isRemote ?? null,
+    IsRemote: workplaceType ? workplaceType === 'remote' : null,
     Tags: [],
     Description: raw.descriptionHtml || null,
     DescriptionPlain: raw.descriptionPlain || null,
     AdditionalInfo: null,
-    SalaryMin: null,
-    SalaryMax: null,
-    SalaryCurrency: null,
-    SalaryInterval: null,
+    ...toSalary(salaryRanges),
     SalaryInfo: raw.compensation?.compensationTierSummary || null,
-    PostedDate: postedDate,
+    PostedDate: validatePostedDate(raw.publishedAt, `Ashby/${raw.id}`),
     sourceSite,
     ATSPlatform: 'ashby',
     Status: 'active',
