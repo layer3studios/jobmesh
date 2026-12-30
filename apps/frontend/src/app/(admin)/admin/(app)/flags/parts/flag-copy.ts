@@ -46,7 +46,26 @@ export const FLAG_COPY: Record<FeatureFlagName, FlagCopy> = {
     whenOff: 'Dead listings stay on the board until they are seen missing by a scrape, and jobs wrongly expired by a failed crawl are not re-opened. Nothing is deleted either way — pause this while an ATS is misbehaving, then switch it back on.',
     confirmTitle: 'Pause the dead-job sweep?',
   },
-  // The only switch here that starts OFF: the hire half has not launched.
+  postingDeadlineCronEnabled: {
+    title: 'Posting deadlines',
+    description: 'The 02:00 check that closes employer postings whose application deadline has passed, where the employer asked for that.',
+    whenOff: 'Postings stay open after their deadline until someone closes them. Candidates still see the deadline. Nothing is deleted, and overdue postings are closed on the first night after this is switched back on.',
+    confirmTitle: 'Pause closing postings on their deadline?',
+  },
+  autoArchiveCronEnabled: {
+    title: 'Stale candidate archive',
+    description: 'The 02:30 task that archives candidates with no activity, only for companies that set a limit. No email is sent.',
+    whenOff: 'Inactive candidates stay on their boards. Companies that never set a limit are not affected either way.',
+    confirmTitle: 'Pause archiving stale candidates?',
+  },
+  // Starts OFF: it cannot be undone.
+  erasureCronEnabled: {
+    title: 'Erasure requests',
+    description: 'The 03:00 task that fulfils open data-erasure requests. It permanently deletes the personal data of everyone in the queue and cannot be undone.',
+    whenOff: 'Erasure requests are still accepted, but wait until someone processes them by hand. Each has a legal deadline of 90 days.',
+    confirmTitle: 'Pause automatic erasure?',
+  },
+  // Starts OFF: the hire half has not launched.
   employerSideEnabled: {
     title: 'Hire side',
     description: 'The whole employer half: the /hire pitch page, the "Post a job" and "Hire talent" doors, and the employer app at hire.jobmesh.in.',
@@ -60,6 +79,10 @@ export const FLAG_ORDER: FeatureFlagName[] = [
   'scraperCronEnabled',
   'jdExtractionEnabled',
   'aiScoringEnabled',
+  'validatorCronEnabled',
+  'postingDeadlineCronEnabled',
+  'autoArchiveCronEnabled',
+  'erasureCronEnabled',
   'publicApplyEnabled',
   'employerSideEnabled',
 ];

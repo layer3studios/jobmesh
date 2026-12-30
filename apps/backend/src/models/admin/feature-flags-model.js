@@ -27,7 +27,14 @@ export const FEATURE_FLAGS = Object.freeze({
   // so a database hiccup should not silently leave them up. Pausing it is the
   // right move while an ATS is misbehaving — that is what this switch is for.
   validatorCronEnabled: true,
-  // The one flag that fails CLOSED, deliberately. The others guard machinery
+  // Nightly clean-up (tasks/cleanup-schedule.js). Both act only on what an employer
+  // opted into: a posting set to close on its deadline, a company with a stale limit.
+  postingDeadlineCronEnabled: true,
+  autoArchiveCronEnabled: true,
+  // Fails CLOSED: this task permanently deletes personal data. An unreadable flag
+  // must never start it.
+  erasureCronEnabled: false,
+  // Also fails CLOSED, deliberately. The others guard machinery
   // that is already live, so a database hiccup must not switch it off. This
   // one guards a side of the product that has not launched: the hire surface
   // is written and working, and stays hidden until someone turns it on here.
@@ -36,7 +43,7 @@ export const FEATURE_FLAGS = Object.freeze({
 });
 
 /** Flags that stay off when nobody has said otherwise. */
-const FAIL_CLOSED = Object.freeze(new Set(['employerSideEnabled']));
+const FAIL_CLOSED = Object.freeze(new Set(['employerSideEnabled', 'erasureCronEnabled']));
 
 export const FEATURE_FLAG_NAMES = Object.freeze(Object.keys(FEATURE_FLAGS));
 

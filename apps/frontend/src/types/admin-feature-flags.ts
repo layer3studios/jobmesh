@@ -7,6 +7,9 @@ export type FeatureFlagName =
   | 'aiScoringEnabled'
   | 'publicApplyEnabled'
   | 'validatorCronEnabled'
+  | 'postingDeadlineCronEnabled'
+  | 'autoArchiveCronEnabled'
+  | 'erasureCronEnabled'
   | 'employerSideEnabled';
 
 export type FeatureFlagMap = Record<FeatureFlagName, boolean>;

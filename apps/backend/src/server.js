@@ -14,6 +14,7 @@ import { initGemma } from './gemma/index.js';
 
 import { runScraper } from './tasks/runScraper.js';
 import { runValidator } from './tasks/runValidator.js';
+import { scheduleCleanupTasks } from './tasks/cleanup-schedule.js';
 
 import employerTeamRouter, { acceptRouter as employerInviteAcceptRouter } from './api/employer/employer-team-routes.js';
 import {
@@ -111,6 +112,10 @@ const server = app.listen(PORT, async () => {
     } else {
       console.log('[cron] scrape schedule DISABLED (SYNC_ENABLED=false)');
     }
+
+    // Posting deadlines, stale candidates and erasure requests, 02:00-03:00. Not part
+    // of the scrape, so SYNC_ENABLED does not switch them off; each has its own flag.
+    scheduleCleanupTasks(cron);
 
     // AI budget alerts every 30 minutes, and the digest on Monday 08:00.
     // Both no-op silently unless alertsEnabled is on, so an unconfigured
