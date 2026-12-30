@@ -11,6 +11,7 @@
 import { SCRAPER_JD_EXTRACTION_ENABLED } from '../env.js';
 import { isFeatureEnabled as defaultIsFeatureEnabled } from '../models/admin/feature-flags-model.js';
 import { extractAndStoreRequirements as defaultExtract } from '../gemma/background-extractor.js';
+import { findJobForParsing as defaultFindJob } from '../Db/jobs/parse-phase-queries.js';
 import { getScraperAiClient as defaultGetClient } from '../gemma/gemma-runtime.js';
 
 const RATE_LIMIT_MARKER = 'All models rate-limited';
@@ -25,6 +26,7 @@ export async function runParsePhase(allNewJobs, deps = {}) {
     extractAndStoreRequirements = defaultExtract,
     enabled = SCRAPER_JD_EXTRACTION_ENABLED,
     isFeatureEnabled = defaultIsFeatureEnabled,
+    findJob = defaultFindJob,
   } = deps;
 
   if (!enabled) {
@@ -53,7 +55,10 @@ export async function runParsePhase(allNewJobs, deps = {}) {
   for (let index = 0; index < allNewJobs.length; index += 1) {
     const job = allNewJobs[index];
     try {
-      await extractAndStoreRequirements(job, client);
+      // Phase 1 hands over JobIDs only, so one description is in memory at a time.
+      const jobToParse = job.Description ? job : await findJob(job.JobID);
+      if (!jobToParse) throw new Error('job is no longer in the database');
+      await extractAndStoreRequirements(jobToParse, client);
       parsed += 1;
     } catch (err) {
       if (String(err?.message ?? '').includes(RATE_LIMIT_MARKER)) {

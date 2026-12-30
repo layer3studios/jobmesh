@@ -10,12 +10,20 @@ import { sleep } from '../utils.js';
 const PROCESS_CONCURRENCY = 10;
 const INTER_PAGE_DELAY_MS = 350;
 
-export async function scrapeSite(siteConfig, existingIDsMap) {
+/**
+ * Scrape one site, saving each page before the next is fetched.
+ *
+ * New jobs are counted, not kept: a source can add thousands in one run. With
+ * shouldCollectNewJobs, only their JobIDs are returned, and the parse phase loads
+ * each job when its turn comes.
+ */
+export async function scrapeSite(siteConfig, existingIDsMap, { shouldCollectNewJobs = false } = {}) {
   const siteName = siteConfig.siteName;
   const existingIDs = existingIDsMap.get(siteName) || new Set();
   const seenInRun = new Set();
   const savedInRun = new Set();
   const newJobs = [];
+  let newJobCount = 0;
   const processConcurrency = siteConfig.processConcurrency || PROCESS_CONCURRENCY;
 
   const limit = siteConfig.limit || 20;
@@ -79,7 +87,8 @@ export async function scrapeSite(siteConfig, existingIDsMap) {
       if (collected.length > 0) {
         console.log(`[${siteName}] saving ${collected.length} job(s)`);
         await saveJobs(collected.map(j => ({ ...j, scrapedAt: scrapeStartTime })));
-        newJobs.push(...collected);
+        newJobCount += collected.length;
+        if (shouldCollectNewJobs) newJobs.push(...collected.map(({ JobID }) => ({ JobID })));
         collected.forEach(j => existingIDs.add(j.JobID));
       }
 
@@ -89,9 +98,9 @@ export async function scrapeSite(siteConfig, existingIDsMap) {
     }
   } catch (err) {
     console.error(`[${siteName}] scrape error: ${err.message}`);
-    return { newJobs, seenJobIds: seenInRun, scrapedSuccessfully: false };
+    return { newJobs, newJobCount, seenJobIds: seenInRun, scrapedSuccessfully: false };
   }
 
-  console.log(`[${siteName}] done — ${newJobs.length} new / ${seenInRun.size} seen`);
-  return { newJobs, seenJobIds: seenInRun, scrapedSuccessfully: true };
+  console.log(`[${siteName}] done — ${newJobCount} new / ${seenInRun.size} seen`);
+  return { newJobs, newJobCount, seenJobIds: seenInRun, scrapedSuccessfully: true };
 }

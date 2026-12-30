@@ -3,7 +3,7 @@
 //
 // Phase 1 FETCH — every site is scraped and cleaned up. This never touches AI,
 //   so it always completes regardless of quota.
-// Phase 2 PARSE — the accumulated new jobs get their JDs extracted, gated by
+// Phase 2 PARSE — the new jobs are loaded one by one and parsed, gated by
 //   SCRAPER_JD_EXTRACTION_ENABLED and stoppable by rate limits.
 //
 // The split matters: previously a rate limit hit while parsing site #2 meant
@@ -11,6 +11,7 @@
 // the unparsed jobs are picked up next run (extraction is idempotent).
 
 import { SITES_CONFIG } from '../config.js';
+import { SCRAPER_JD_EXTRACTION_ENABLED } from '../env.js';
 import { loadAllExistingIDs, expireStaleJobs, expireUnseenJobs } from '../Db/jobs/index.js';
 import { scrapeSite } from '../core/scraperEngine.js';
 import { runParsePhase } from './scraper-parse-phase.js';
@@ -22,13 +23,14 @@ let isScraping = false;
 export const isScraperRunning = () => isScraping;
 
 /**
- * Phase 1: scrape + clean up every site, accumulating the new jobs.
+ * Phase 1: scrape + clean up every site.
  * Each site also emits one scrape_runs row. The recording is fire-and-forget
  * (recordScrapeRun swallows its own errors) and a site error is re-thrown
  * unchanged after being recorded, so the loop's control flow is untouched.
  */
 async function fetchAllSites(existingIDsMap, runId) {
-  const allNewJobs = [];
+  const allNewJobs = []; // JobIDs only, and only while the parse phase is enabled
+  let totalNewJobCount = 0;
 
   for (const siteConfig of SITES_CONFIG) {
     if (!siteConfig?.siteName) continue;
@@ -39,11 +41,14 @@ async function fetchAllSites(existingIDsMap, runId) {
     let deletedExpired = 0;
 
     try {
-      const { newJobs, seenJobIds, scrapedSuccessfully } = await scrapeSite(siteConfig, existingIDsMap);
-      console.log(`[${siteConfig.siteName}] ${newJobs.length} new jobs`);
+      const { newJobs, newJobCount, seenJobIds, scrapedSuccessfully } = await scrapeSite(
+        siteConfig, existingIDsMap, { shouldCollectNewJobs: SCRAPER_JD_EXTRACTION_ENABLED },
+      );
+      console.log(`[${siteConfig.siteName}] ${newJobCount} new jobs`);
+      totalNewJobCount += newJobCount;
       allNewJobs.push(...newJobs);
       seen = seenJobIds.size;
-      fetchedNewJobs = newJobs.length;
+      fetchedNewJobs = newJobCount;
 
       // Cleanup stays per-site and immediate — it depends on that site's crawl.
       if (scrapedSuccessfully && seenJobIds.size > 0) {
@@ -78,7 +83,7 @@ async function fetchAllSites(existingIDsMap, runId) {
     }
   }
 
-  return allNewJobs;
+  return { allNewJobs, totalNewJobCount };
 }
 
 export async function runScraper() {
@@ -92,8 +97,8 @@ export async function runScraper() {
   try {
     const existingIDsMap = await loadAllExistingIDs();
 
-    const allNewJobs = await fetchAllSites(existingIDsMap, newRunId());
-    console.log(`[scraper] fetched ${allNewJobs.length} new jobs across all sites`);
+    const { allNewJobs, totalNewJobCount } = await fetchAllSites(existingIDsMap, newRunId());
+    console.log(`[scraper] fetched ${totalNewJobCount} new jobs across all sites`);
 
     await runParsePhase(allNewJobs);
 
