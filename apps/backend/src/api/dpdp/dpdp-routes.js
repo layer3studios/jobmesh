@@ -5,6 +5,7 @@
 
 import { Router } from 'express';
 import { asyncHandler } from '../../middleware/async-handler-middleware.js';
+import { HttpError } from '../../middleware/error-handler-middleware.js';
 import { requireSeeker } from '../../middleware/require-seeker-middleware.js';
 import {
   DPDP_NOTICE_VERSION, DPDP_POLICY_URL, DPDP_GRIEVANCE_OFFICER_EMAIL, DPDP_CROSS_BORDER_ENABLED,
@@ -15,6 +16,7 @@ import {
 import {
   submitRightsRequest, listRightsRequests,
 } from '../../services/dpdp/rights-request-service.js';
+import { buildSeekerDataExport } from '../../services/dpdp/seeker-data-service.js';
 
 const router = Router();
 
@@ -57,6 +59,13 @@ router.post('/consents/:id/withdraw', requireSeeker, asyncHandler(async (req, re
     consentId: req.params.id, userId: req.user.userId, ...evidence(req),
   });
   res.json({ consent });
+}));
+
+// GET /export — everything JobMesh keeps for the caller as a seeker, as a file.
+router.get('/export', requireSeeker, asyncHandler(async (req, res) => {
+  const seekerExport = await buildSeekerDataExport(req.user.userId);
+  if (!seekerExport) throw new HttpError(404, 'User not found', 'USER_NOT_FOUND');
+  res.set('Cache-Control', 'no-store').attachment('jobmesh-my-data.json').json(seekerExport);
 }));
 
 // GET /rights-requests — the caller's own requests.

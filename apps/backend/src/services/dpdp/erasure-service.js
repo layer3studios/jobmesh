@@ -17,6 +17,7 @@ import {
 import { RIGHTS_REQUEST_TYPES, RIGHTS_REQUEST_STATUSES } from '../../models/dpdp/dpdp-constants.js';
 import { findContactsByEmailAcrossCompanies } from '../../models/public/contact-model.js';
 import { anonymizeCandidateForCompany } from './anonymize-candidate-service.js';
+import { eraseSeekerData } from './seeker-data-service.js';
 
 const OPEN_STATUSES = [RIGHTS_REQUEST_STATUSES.SUBMITTED, RIGHTS_REQUEST_STATUSES.IN_PROGRESS];
 
@@ -59,6 +60,9 @@ export async function fulfillErasureRequest(rightsRequestId, { actor } = {}) {
     }));
   }
 
+  // Alerts, tracker notes and the rest of what the person kept as a seeker.
+  const seekerRecordsDeleted = await eraseSeekerData(request.userId);
+
   await markRightsRequestStatus(request._id, RIGHTS_REQUEST_STATUSES.FULFILLED, {
     fulfilledByAdminId: actor?.type === 'admin' ? actor.id : null,
   });
@@ -68,6 +72,7 @@ export async function fulfillErasureRequest(rightsRequestId, { actor } = {}) {
     alreadyFulfilled: false,
     contactAnonymized: results.some((result) => result.contactAnonymized),
     ...totalise(results),
+    seekerRecordsDeleted,
   };
 }
 
