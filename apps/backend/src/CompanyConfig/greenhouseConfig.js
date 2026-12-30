@@ -1,97 +1,34 @@
 import { isTargetLocation } from '../core/target-countries.js';
-import fetch from 'node-fetch';
+import { requestBoard, assertJobList } from '../core/board-request-helpers.js';
+import { createCompanyPages } from '../core/company-page-helpers.js';
 import { companyBoardTokens } from './greenhouse-boards.js';
+
+const BASE_URL = 'https://boards-api.greenhouse.io/v1/boards';
+const COMPANY_DELAY_MILLISECONDS = 500;
+
+/** One company's jobs in the target countries, or null when the board is gone. */
+async function readGreenhouseBoard(boardToken) {
+    const board = await requestBoard(`${BASE_URL}/${boardToken}/jobs?content=true`);
+    if (!board) return null;
+    const jobs = assertJobList(board.jobs, 'jobs');
+    const targetJobs = jobs.filter((job) => isTargetLocation(job.location?.name || ''));
+    if (targetJobs.length > 0) {
+        console.log(`[Greenhouse] ${boardToken}: ${targetJobs.length} matching jobs (${jobs.length} total)`);
+    }
+    return targetJobs.map((job) => ({ ...job, _boardToken: boardToken }));
+}
 
 export const greenhouseConfig = {
     siteName: "Greenhouse Jobs",
-    baseUrl: "https://boards-api.greenhouse.io/v1/boards",
+    baseUrl: BASE_URL,
     
     companyBoardTokens,
-    
-    // Internal state
-    _currentBoardIndex: 0,
-    _allJobsQueue: [],
-    _initialized: false,
-    
-    // Fetch all jobs from all boards upfront
-    async initialize() {
-        if (this._initialized) return;
-        
-        console.log(`[Greenhouse] Fetching jobs from ${this.companyBoardTokens.length} companies...`);
-        
-        let successCount = 0;
-        let failCount = 0;
-        
-        for (const boardToken of this.companyBoardTokens) {
-            try {
-                const url = `${this.baseUrl}/${boardToken}/jobs?content=true`;
-                const response = await fetch(url);
-                
-                if (!response.ok) {
-                    failCount++;
-                    // Only log if you want to see failures (comment out to reduce noise)
-                    // console.log(`[Greenhouse] ❌ ${boardToken}: ${response.status}`);
-                    continue;
-                }
-                
-                const data = await response.json();
-                
-                if (!data.jobs || data.jobs.length === 0) {
-                    continue;
-                }
-                
-                // Filter for India and add board token
-                const indiaJobs = data.jobs
-                    .filter(job => {
-                        const location = job.location?.name || '';
-                        return this.isIndiaLocation(location);
-                    })
-                    .map(job => ({
-                        ...job,
-                        _boardToken: boardToken
-                    }));
-                
-                if (indiaJobs.length > 0) {
-                    console.log(`[Greenhouse] ✅ ${boardToken}: ${indiaJobs.length} jobs in India (${data.jobs.length} total)`);
-                    this._allJobsQueue.push(...indiaJobs);
-                    successCount++;
-                }
-                
-                // Rate limit: wait 500ms between companies
-                await new Promise(resolve => setTimeout(resolve, 500));
-                
-            } catch (error) {
-                failCount++;
-                console.error(`[Greenhouse] ❌ ${boardToken}: ${error.message}`);
-            }
-        }
-        
-        console.log(`[Greenhouse] ✅ Summary: ${successCount} companies with India jobs, ${failCount} failed/empty`);
-        console.log(`[Greenhouse] 📊 Total jobs found: ${this._allJobsQueue.length}`);
-        this._initialized = true;
-    },
-    
-    // Fetch jobs page (required by scraperEngine)
-    async fetchPage(offset, limit) {
-        // Initialize on first call
-        if (!this._initialized) {
-            await this.initialize();
-        }
-        
-        // Return paginated chunk
-        const jobs = this._allJobsQueue.slice(offset, offset + limit);
-        return { jobs, total: this._allJobsQueue.length };
-    },
-    
-    // Required by scraperEngine
-    getJobs(data) {
-        return data.jobs || [];
-    },
-    
-    // Get total (for pagination)
-    getTotal(data) {
-        return data.total || 0;
-    },
+
+    ...createCompanyPages({
+        companies: companyBoardTokens,
+        readCompany: readGreenhouseBoard,
+        delayMilliseconds: COMPANY_DELAY_MILLISECONDS,
+    }),
     
     // Extract job ID
     extractJobID(job) {

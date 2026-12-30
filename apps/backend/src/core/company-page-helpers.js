@@ -1,0 +1,37 @@
+// FILE: src/core/company-page-helpers.js
+// Paging for sources that publish one job board per company.
+//
+// Each "page" is one company, read when the engine asks for it and released once
+// its jobs are saved. Nothing is kept between pages or between runs, so every
+// scrape sees today's boards and memory never holds more than one company.
+
+import { sleep } from '../utils.js';
+
+const resolveDelay = (delay) => (typeof delay === 'function' ? delay() : delay);
+
+/**
+ * Build the paging half of a site config.
+ *
+ * @param {object} options
+ * @param {Array} options.companies one entry per board
+ * @param {(company: any) => Promise<Array|null>} options.readCompany returns the
+ *   company's matching jobs, or null when the board no longer exists. Must throw
+ *   when the board could not be read.
+ * @param {number|(() => number)} [options.delayMilliseconds] pause between companies
+ */
+export function createCompanyPages({ companies, readCompany, delayMilliseconds = 0 }) {
+  return {
+    limit: 1,
+    ignoreLengthCheck: true, // a company with no jobs must not end the run
+    getTotal: () => companies.length,
+
+    async fetchPage(companyIndex) {
+      if (companyIndex >= companies.length) return { jobs: [] };
+      if (companyIndex > 0) await sleep(resolveDelay(delayMilliseconds));
+      const jobs = await readCompany(companies[companyIndex]);
+      return { jobs: jobs ?? [] };
+    },
+
+    getJobs: (page) => page.jobs,
+  };
+}
