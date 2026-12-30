@@ -4,15 +4,19 @@
 // "Indianapolis", so US cities reached an India-only board.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countryOf, isTargetLocation, COUNTRIES, ENABLED_COUNTRIES } from '../../src/core/target-countries.js';
+import {
+  countryOf, isTargetLocation, parseCountryCodes, describeEnabledCountries, SUPPORTED_COUNTRIES, ENABLED_COUNTRIES,
+} from '../../src/core/target-countries.js';
 
-const ALL = Object.keys(COUNTRIES);
+const ALL = [...SUPPORTED_COUNTRIES, 'NZ', 'ZA'];
 
 test('recognises each country by its own name', () => {
   assert.equal(countryOf('Bengaluru, Karnataka, India', ALL), 'IN');
   assert.equal(countryOf('London, United Kingdom', ALL), 'GB');
   assert.equal(countryOf('Toronto, Canada', ALL), 'CA');
   assert.equal(countryOf('Sydney, Australia', ALL), 'AU');
+  assert.equal(countryOf('Berlin, Germany', ALL), 'DE');
+  assert.equal(countryOf('Amsterdam, Netherlands', ALL), 'NL');
   assert.equal(countryOf('Dublin, Ireland', ALL), 'IE');
   assert.equal(countryOf('Singapore', ALL), 'SG');
   assert.equal(countryOf('Auckland, New Zealand', ALL), 'NZ');
@@ -59,7 +63,7 @@ test('a remote or unspecified location is kept but belongs to no country', () =>
 });
 
 test('an unrelated location is rejected', () => {
-  for (const raw of ['Berlin, Germany', 'Tokyo, Japan', 'São Paulo, Brazil', 'Paris, France']) {
+  for (const raw of ['Tokyo, Japan', 'São Paulo, Brazil', 'Paris, France', 'Remote, Brazil', 'Remote - Japan']) {
     assert.equal(isTargetLocation(raw, ALL), false, `${raw} must be rejected`);
   }
 });
@@ -70,10 +74,18 @@ test('only ENABLED countries match', () => {
   assert.equal(countryOf('London, United Kingdom', ['IN', 'GB']), 'GB');
 });
 
-test('the enabled list defaults to India and is a subset of the registry', () => {
-  for (const code of ENABLED_COUNTRIES) {
-    assert.ok(Object.hasOwn(COUNTRIES, code), `${code} must be a known country`);
-  }
+test('the enabled list defaults to India, and the variable accepts any real country code', () => {
+  assert.deepEqual(ENABLED_COUNTRIES, ['IN']);
+  assert.deepEqual(parseCountryCodes('in, UK ,de,DE,xx,,Germany'), ['IN', 'GB', 'DE']);
+  assert.equal(describeEnabledCountries(['IN', 'GB']), 'IN India, GB United Kingdom');
+  assert.match(describeEnabledCountries([]), /NONE/);
+});
+
+test('a job is kept when any reading of its location could be an enabled country', () => {
+  assert.equal(isTargetLocation('Cambridge', ['GB']), true, 'stored with an unknown country, but not lost');
+  assert.equal(isTargetLocation('Cambridge', ['IN']), false);
+  assert.equal(isTargetLocation('Remote - Europe', ['DE']), true);
+  assert.equal(isTargetLocation('Remote - Europe', ['IN']), false);
 });
 
 test('junk input is rejected without throwing', () => {
