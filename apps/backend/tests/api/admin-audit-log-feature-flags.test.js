@@ -111,15 +111,13 @@ test('GET /feature-flags returns the default of every flag when the collection i
     jdExtractionEnabled: true,
     aiScoringEnabled: true,
     publicApplyEnabled: true,
-    // The liveness sweep fails open with the rest of the machinery flags: dead
-    // listings staying up is the worse failure, so a missing doc leaves it on.
+    // Fails open: dead listings staying up is the worse failure.
     validatorCronEnabled: true,
     postingDeadlineCronEnabled: true,
     autoArchiveCronEnabled: true,
     // Permanently deletes personal data, so it must be switched on by hand.
     erasureCronEnabled: false,
-    // The hire half is the one flag that fails closed: it guards a surface
-    // that has not launched, so a missing doc must not switch it on.
+    // Guards a surface that has not launched, so it fails closed too.
     employerSideEnabled: false,
   });
   assert.equal(res.body.data.updatedAt, null);
@@ -141,9 +139,7 @@ test('PATCH flips one flag, persists it, and writes an audit entry', async () =>
 
   const entries = await (await col('audit_log')).find({ event: 'feature_flag_changed' }).toArray();
   assert.equal(entries.length, 1);
-  assert.deepEqual(entries[0].metadata, {
-    flag: 'publicApplyEnabled', oldValue: true, newValue: false,
-  });
+  assert.deepEqual(entries[0].metadata, { flag: 'publicApplyEnabled', oldValue: true, newValue: false });
 });
 
 test('PATCH rejects an unknown flag and a non-boolean value', async () => {
