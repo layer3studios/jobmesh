@@ -11,7 +11,30 @@ const DEFAULT_TIMEOUT_MILLISECONDS = 30_000;
 /** The board itself is gone, which is an answer rather than a failure. */
 const BOARD_GONE_STATUSES = new Set([404, 410]);
 
+/** The board is there but will not answer now: too many requests, or overloaded. */
+const REFUSAL_STATUSES = new Set([429, 503]);
+
 const TIMEOUT_REASON = 'request timed out';
+
+export const isRefusalStatus = (status) => REFUSAL_STATUSES.has(status);
+
+/** The same question for a recorded reason, such as "HTTP 429". */
+export const isRefusalReason = (reason) => isRefusalStatus(Number(/^HTTP (\d+)$/.exec(reason ?? '')?.[1]));
+
+/** Retry-After is a number of seconds or a date. Null when absent or unreadable. */
+export function parseRetryAfter(headerValue, now = Date.now()) {
+  if (!headerValue) return null;
+  const seconds = Number(headerValue);
+  const milliseconds = Number.isFinite(seconds) ? seconds * 1000 : new Date(headerValue).getTime() - now;
+  return Number.isFinite(milliseconds) ? Math.max(0, milliseconds) : null;
+}
+
+function createStatusError(response) {
+  const error = new Error(`HTTP ${response.status}`);
+  error.status = response.status;
+  error.retryAfterMilliseconds = parseRetryAfter(response.headers.get('retry-after'));
+  return error;
+}
 
 function parseJson(bodyText) {
   try {
@@ -41,7 +64,7 @@ export async function requestBoard(url, {
     const response = await fetch(url, { method, headers, body, signal: controller.signal });
     const bodyText = await response.text();
     if (BOARD_GONE_STATUSES.has(response.status)) return null;
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw createStatusError(response);
     return isText ? bodyText : parseJson(bodyText);
   } catch (error) {
     if (controller.signal.aborted) throw new Error(TIMEOUT_REASON);

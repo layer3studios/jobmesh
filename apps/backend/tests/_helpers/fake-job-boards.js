@@ -10,7 +10,7 @@ import https from 'node:https';
 
 const BOARD_HOST_HEADER = 'x-board-host';
 
-/** Start the server. `respond({ host, path, method, body })` returns { status, json, text, isStalled }. */
+/** Start the server. `respond({ host, path, method, body })` returns { status, headers, json, text, isStalled }. */
 export async function startFakeJobBoards() {
   const requests = [];
   let respond = () => ({ status: 404 });
@@ -26,8 +26,8 @@ export async function startFakeJobBoards() {
         body: Buffer.concat(chunks).toString(),
       };
       requests.push(boardRequest);
-      const { status = 200, json, text, isStalled = false } = respond(boardRequest) ?? { status: 404 };
-      response.writeHead(status, { 'Content-Type': json === undefined ? 'text/plain' : 'application/json' });
+      const { status = 200, headers = {}, json, text, isStalled = false } = respond(boardRequest) ?? { status: 404 };
+      response.writeHead(status, { 'Content-Type': json === undefined ? 'text/plain' : 'application/json', ...headers });
       if (isStalled) { response.write('{'); return; } // headers arrive, the body never ends
       response.end(json === undefined ? (text ?? '') : JSON.stringify(json));
     });

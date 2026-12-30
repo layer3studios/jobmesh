@@ -8,6 +8,7 @@
 import { initializeSession, fetchJobsPage } from './network.js';
 import { shouldContinuePaging } from './pagination.js';
 import { processJob } from './processor/index.js';
+import { findRefusedBoards, updateRefusedBoards } from '../models/admin/refused-board-model.js';
 import { saveJobs, recordJobSightings } from '../Db/jobs/index.js';
 import { sleep } from '../utils.js';
 
@@ -65,6 +66,9 @@ export async function scrapeSite(siteConfig, existingIDsMap, { shouldCollectNewJ
 
   try {
     const sessionHeaders = await initializeSession(siteConfig);
+    // Boards that refused us last time are read first, before we have used up any goodwill.
+    const refusedLastRun = siteConfig.prioritizeBoards ? await findRefusedBoards(siteName) : [];
+    siteConfig.prioritizeBoards?.(refusedLastRun.map((board) => board.name));
 
     while (hasMore) {
       let page = null;
@@ -102,6 +106,7 @@ export async function scrapeSite(siteConfig, existingIDsMap, { shouldCollectNewJ
       hasMore = shouldContinuePaging(siteConfig, jobs, offset, limit, totalJobs);
       offset += limit;
     }
+    if (siteConfig.prioritizeBoards) await updateRefusedBoards(siteName, run.unreadBoards);
   } catch (error) {
     console.error(`[${siteName}] scrape error: ${error.message}`);
     return { ...run, scrapedSuccessfully: false, errorMessage: error.message };

@@ -15,6 +15,7 @@ import { SCRAPER_JD_EXTRACTION_ENABLED } from '../env.js';
 import { loadAllExistingIDs, expireStaleJobs, expireUnseenJobs } from '../Db/jobs/index.js';
 import { scrapeSite } from '../core/scraperEngine.js';
 import { runParsePhase } from './scraper-parse-phase.js';
+import { findRefusedBoards } from '../models/admin/refused-board-model.js';
 import { newRunId, recordScrapeRun } from '../models/admin/scrape-run-model.js';
 import { alertOnQuietSources } from '../services/admin/quiet-source-alert-service.js';
 
@@ -34,16 +35,21 @@ function summariseUnreadBoards(unreadBoards, boardsRead) {
 
 /**
  * Close the jobs that left their board. Boards that were not read are left alone,
- * apart from jobs nobody has seen for a week.
+ * apart from jobs nobody has seen for a week. A source that lists only its recent
+ * jobs says nothing by leaving one out, so there only that week-long rule applies,
+ * and the validator's own daily check keeps a job that is still open.
  */
-async function closeMissingJobs(siteName, siteRun) {
+async function closeMissingJobs({ siteName, listsRecentJobsOnly = false }, siteRun) {
   const { scrapedSuccessfully, seenJobIds, unreadBoards, errorMessage } = siteRun;
-  const isComplete = scrapedSuccessfully && seenJobIds.size > 0;
+  const isComplete = scrapedSuccessfully && seenJobIds.size > 0 && !listsRecentJobsOnly;
   const unseenCount = isComplete ? await expireUnseenJobs(siteName, seenJobIds, unreadBoards) : 0;
   if (isComplete && unreadBoards.length === 0) return unseenCount;
 
-  console.log(`[${siteName}] scrape incomplete — checking for jobs not seen in 7 days`);
-  return unseenCount + await expireStaleJobs(siteName, { unreadBoards, isCutShort: Boolean(errorMessage) });
+  console.log(`[${siteName}] not every job was listed — checking for jobs not seen in 7 days`);
+  const refusedBoards = await findRefusedBoards(siteName);
+  return unseenCount + await expireStaleJobs(siteName, {
+    unreadBoards, refusedBoards, isCutShort: Boolean(errorMessage),
+  });
 }
 
 /**
@@ -61,7 +67,7 @@ async function scrapeAndRecordSite(siteConfig, existingIDsMap, runId) {
   try {
     siteRun = await scrapeSite(siteConfig, existingIDsMap, { shouldCollectNewJobs: SCRAPER_JD_EXTRACTION_ENABLED });
     errorMessage = siteRun.errorMessage;
-    closedJobCount = await closeMissingJobs(siteName, siteRun);
+    closedJobCount = await closeMissingJobs(siteConfig, siteRun);
   } catch (error) {
     errorMessage = error?.message ?? String(error);
     console.error(`[${siteName}] failed, moving on to the next source: ${errorMessage}`);
