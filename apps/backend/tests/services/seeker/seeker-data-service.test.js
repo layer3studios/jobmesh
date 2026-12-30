@@ -60,5 +60,5 @@ test('an erasure request removes my records and leaves other users alone', async
     const rows = await (await col(name)).find().toArray();
     assert.deepEqual(rows.map((row) => row.userId.toString()), [other._id.toString()], name);
   }
-  assert.equal((await (await col('users')).findOne({ _id: user._id })).emailPreferences, undefined);
+  assert.equal(await (await col('users')).findOne({ _id: user._id }), null);
 });

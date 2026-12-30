@@ -84,6 +84,20 @@ export async function markConsentWithdrawn(consentId, userId) {
   );
 }
 
+/**
+ * After an erasure: keep that these consents existed, drop who gave them. The audit log
+ * holds the matching evidence. A consent still active ends now.
+ */
+export async function anonymizeConsentsForUser(userId, now = new Date()) {
+  const oid = toOid(userId);
+  if (!oid) return 0;
+  const { modifiedCount } = await (await consentsCol()).updateMany({ userId: oid }, [{ $set: {
+    contactEmail: null, ipAddress: null, userAgent: null, updatedAt: now,
+    withdrawnAt: { $ifNull: ['$withdrawnAt', now] },
+  } }]);
+  return modifiedCount;
+}
+
 /** Client-safe projection — strips ipAddress + userAgent evidence fields. */
 export function toPublicConsent(consent) {
   return {

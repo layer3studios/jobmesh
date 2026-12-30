@@ -7,17 +7,19 @@
 // erase them, and their email may be a contact at several employers. So fulfilment
 // fans out over every company where that email appears and anonymizes each one.
 //
-// The per-company work lives in anonymize-candidate-service; this file owns request
-// state, the fan-out, and the summary.
+// The per-company work lives in anonymize-candidate-service and the account itself in
+// seeker-account-erasure-service; this file owns request state, the fan-out, and the
+// summary.
 
 import { HttpError } from '../../middleware/error-handler-middleware.js';
 import {
-  findRightsRequestById, markRightsRequestStatus,
+  anonymizeRightsRequestsForUser, findRightsRequestById, markRightsRequestStatus,
 } from '../../models/dpdp/rights-request-model.js';
-import { RIGHTS_REQUEST_TYPES, RIGHTS_REQUEST_STATUSES } from '../../models/dpdp/dpdp-constants.js';
+import { AUDIT_EVENTS, RIGHTS_REQUEST_TYPES, RIGHTS_REQUEST_STATUSES } from '../../models/dpdp/dpdp-constants.js';
 import { findContactsByEmailAcrossCompanies } from '../../models/public/contact-model.js';
 import { anonymizeCandidateForCompany } from './anonymize-candidate-service.js';
-import { eraseSeekerData } from './seeker-data-service.js';
+import { appendAudit } from './audit-log-service.js';
+import { eraseSeekerAccount, findSeekerAccountEmail } from './seeker-account-erasure-service.js';
 
 const OPEN_STATUSES = [RIGHTS_REQUEST_STATUSES.SUBMITTED, RIGHTS_REQUEST_STATUSES.IN_PROGRESS];
 
@@ -52,17 +54,27 @@ export async function fulfillErasureRequest(rightsRequestId, { actor } = {}) {
     return { rightsRequestId: request._id.toString(), alreadyFulfilled: true, contactAnonymized: false };
   }
 
-  const contacts = await findContactsByEmailAcrossCompanies(request.contactEmail);
+  const erasureActor = actor ?? { type: 'system', id: null };
+  // The account's address may have changed since the request was made: erase under both.
+  const emailAddresses = [...new Set([request.contactEmail, await findSeekerAccountEmail(request.userId)]
+    .filter(Boolean).map((email) => email.trim().toLowerCase()))];
   const results = [];
-  for (const contact of contacts) {
-    results.push(await anonymizeCandidateForCompany(contact.companyId, contact._id, {
-      actor: actor ?? { type: 'system', id: null },
-    }));
+  for (const emailAddress of emailAddresses) {
+    for (const contact of await findContactsByEmailAcrossCompanies(emailAddress)) {
+      results.push(await anonymizeCandidateForCompany(contact.companyId, contact._id, { actor: erasureActor }));
+    }
   }
 
-  // Alerts, tracker notes and the rest of what the person kept as a seeker.
-  const seekerRecordsDeleted = await eraseSeekerData(request.userId);
+  const { accountDeleted, seekerRecordsDeleted } = await eraseSeekerAccount(request.userId, emailAddresses);
+  // Last but one, because it removes the address a retry would need.
+  const openGrievancesKept = await anonymizeRightsRequestsForUser(request.userId, request._id);
 
+  // Ids and counts only: this entry must never restate what was erased.
+  await appendAudit({
+    event: AUDIT_EVENTS.ERASURE_COMPLETED, actorType: erasureActor.type, actorId: erasureActor.id,
+    targetType: 'seeker', targetId: request.userId,
+    metadata: { accountDeleted, seekerRecordsDeleted, openGrievancesKept },
+  });
   await markRightsRequestStatus(request._id, RIGHTS_REQUEST_STATUSES.FULFILLED, {
     fulfilledByAdminId: actor?.type === 'admin' ? actor.id : null,
   });
@@ -72,7 +84,9 @@ export async function fulfillErasureRequest(rightsRequestId, { actor } = {}) {
     alreadyFulfilled: false,
     contactAnonymized: results.some((result) => result.contactAnonymized),
     ...totalise(results),
+    accountDeleted,
     seekerRecordsDeleted,
+    openGrievancesKept,
   };
 }
 

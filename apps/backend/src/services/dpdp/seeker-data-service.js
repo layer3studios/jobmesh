@@ -19,13 +19,18 @@ const SEEKER_COLLECTIONS = Object.freeze([
   { name: 'oauth_grants', exportKey: 'connectedApps' },
 ]);
 
-/** Fields these features added to the user document. */
-const USER_FIELDS = Object.freeze(['emailPreferences', 'workCountryCodes']);
+/** Working copies of what the export already shows. Erased, not exported. */
+const DERIVED_COLLECTIONS = Object.freeze([
+  { name: 'resume_parse_jobs', userField: 'userId' },
+  { name: 'github_cache', userField: 'seekerUserId' },
+  { name: 'leetcode_cache', userField: 'seekerUserId' },
+  { name: 'recommendation_cache', userField: 'seekerUserId' },
+]);
 
 /** What the export shows from the user document. Files and login ids stay out. */
 const EXPORTED_USER_FIELDS = Object.freeze([
   'name', 'email', 'createdAt', 'skills', 'dailyGoal', 'parsedProfile', 'appliedJobs', 'comeBackTo',
-  'dismissedJobs', ...USER_FIELDS,
+  'dismissedJobs', 'emailPreferences', 'workCountryCodes',
 ]);
 
 /** Bookkeeping ids and token hashes mean nothing to the person reading their export. */
@@ -62,12 +67,8 @@ export async function eraseSeekerData(userId) {
   if (!oid) return 0;
   // Alerts go first, so nothing new is queued while the rest is removed.
   let deletedCount = 0;
-  for (const { name } of SEEKER_COLLECTIONS) {
-    deletedCount += (await (await col(name)).deleteMany({ userId: oid })).deletedCount;
+  for (const { name, userField = 'userId' } of [...SEEKER_COLLECTIONS, ...DERIVED_COLLECTIONS]) {
+    deletedCount += (await (await col(name)).deleteMany({ [userField]: oid })).deletedCount;
   }
-  await (await col('users')).updateOne(
-    { _id: oid },
-    { $unset: Object.fromEntries(USER_FIELDS.map((field) => [field, ''])) },
-  );
   return deletedCount;
 }

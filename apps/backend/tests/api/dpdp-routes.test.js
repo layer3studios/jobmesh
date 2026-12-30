@@ -8,6 +8,7 @@ import jwt from 'jsonwebtoken';
 import { ObjectId } from 'mongodb';
 
 import { dropCollections, closeTestDb } from '../_helpers/test-db.js';
+import { col } from '../../src/Db/connection.js';
 import { JWT_SECRET } from '../../src/env.js';
 import { errorHandler } from '../../src/middleware/error-handler-middleware.js';
 import dpdpRouter from '../../src/api/dpdp/dpdp-routes.js';
@@ -29,6 +30,12 @@ function cookieFor(userId, email = 'seeker@jobmesh.in') {
   return `tj_token=${token}`;
 }
 
+/** A session only counts while its account exists. */
+async function insertUser() {
+  const { insertedId } = await (await col('users')).insertOne({ _id: new ObjectId(), slug: new ObjectId().toString() });
+  return insertedId.toString();
+}
+
 const CONSENT_BODY = {
   purpose: 'profile_storage', dataItems: ['name', 'email'],
   noticeVersion: 'v1.0-2026-07', method: 'checkbox', crossBorderTransfer: false,
@@ -38,7 +45,7 @@ before(async () => { await reset(); });
 beforeEach(async () => { await reset(); });
 after(async () => { await closeTestDb(); });
 async function reset() {
-  await dropCollections('consents', 'audit_log', 'rights_requests');
+  await dropCollections('users', 'consents', 'audit_log', 'rights_requests');
   await ensureConsentIndexes();
   await ensureRightsRequestIndexes();
 }
@@ -51,7 +58,7 @@ test('GET /notice-version is public → 200 with version + grievance email', asy
 });
 
 test('POST /consents happy → 201; ipAddress/userAgent captured but not leaked', async () => {
-  const userId = new ObjectId().toString();
+  const userId = await insertUser();
   const res = await request(buildApp()).post('/api/dpdp/consents')
     .set('Cookie', cookieFor(userId)).set('User-Agent', 'supertest').send(CONSENT_BODY);
   assert.equal(res.status, 201);
@@ -65,8 +72,8 @@ test('POST /consents without a seeker session → 401', async () => {
 });
 
 test('POST /consents/:id/withdraw own consent → 200; someone else\'s → 404', async () => {
-  const owner = new ObjectId().toString();
-  const other = new ObjectId().toString();
+  const owner = await insertUser();
+  const other = await insertUser();
   const app = buildApp();
   const created = await request(app).post('/api/dpdp/consents').set('Cookie', cookieFor(owner)).send(CONSENT_BODY);
   const id = created.body.consent.id;
@@ -80,8 +87,8 @@ test('POST /consents/:id/withdraw own consent → 200; someone else\'s → 404',
 });
 
 test('GET /consents returns only mine', async () => {
-  const me = new ObjectId().toString();
-  const them = new ObjectId().toString();
+  const me = await insertUser();
+  const them = await insertUser();
   const app = buildApp();
   await request(app).post('/api/dpdp/consents').set('Cookie', cookieFor(me)).send(CONSENT_BODY);
   await request(app).post('/api/dpdp/consents').set('Cookie', cookieFor(them)).send(CONSENT_BODY);
@@ -91,8 +98,8 @@ test('GET /consents returns only mine', async () => {
 });
 
 test('POST /rights-requests logs an audit entry; GET returns only mine', async () => {
-  const me = new ObjectId().toString();
-  const them = new ObjectId().toString();
+  const me = await insertUser();
+  const them = await insertUser();
   const app = buildApp();
   const created = await request(app).post('/api/dpdp/rights-requests')
     .set('Cookie', cookieFor(me)).send({ requestType: 'access', description: 'export my data' });
