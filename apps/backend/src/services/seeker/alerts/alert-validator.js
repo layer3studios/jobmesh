@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import { IANAZone } from 'luxon';
 import { HttpError } from '../../../middleware/error-handler-middleware.js';
+import { isCountryCode } from '../../shared/country-code-helpers.js';
 
 export const ALERT_FREQUENCIES = Object.freeze({ DAILY: 'daily', WEEKLY: 'weekly' });
 export const WORK_MODES = Object.freeze(['remote', 'hybrid', 'on-site']);
@@ -16,8 +17,6 @@ const MAXIMUM_KEYWORDS_LENGTH = 120;
 const MAXIMUM_CITY_LENGTH = 80;
 const OPPORTUNITY_TYPE_PATTERN = /^[a-z][a-z-]{1,39}$/;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/g;
-
-const regionNames = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
 
 const reject = (message, code) => { throw new HttpError(400, message, code); };
 const isBlank = (value) => value === undefined || value === null || value === '';
@@ -34,8 +33,7 @@ function readText(value, fieldName, maximumLength) {
 export function readCountryCode(value) {
   if (isBlank(value)) return null;
   const code = typeof value === 'string' ? value.trim().toUpperCase() : '';
-  // ZZ is the standard's own code for "unknown region".
-  if (!/^[A-Z]{2}$/.test(code) || code === 'ZZ' || !regionNames.of(code)) {
+  if (!isCountryCode(code)) {
     reject('countryCode must be a two-letter country code, such as IN', 'INVALID_COUNTRY');
   }
   return code;

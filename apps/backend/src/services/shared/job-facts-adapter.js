@@ -7,7 +7,10 @@
 //
 // If a field is named differently in the jobs collection, add its name to FIELDS.
 
-import { COUNTRIES, countryOf } from '../../core/target-countries.js';
+// The whole module, not named imports: the jobs pipeline is replacing its COUNTRIES
+// table with a city list, and a missing named import would stop the server booting.
+import * as targetCountries from '../../core/target-countries.js';
+import { ALL_COUNTRY_CODES, getCountryName, isCountryCode } from './country-code-helpers.js';
 
 /** Candidate document paths per fact, most specific first. */
 const FIELDS = Object.freeze({
@@ -19,7 +22,7 @@ const FIELDS = Object.freeze({
   hiringEmail: ['hiringEmail', 'publishedHiringEmail', 'jobFacts.hiringEmail'],
 });
 
-const ALL_COUNTRY_CODES = Object.freeze(Object.keys(COUNTRIES));
+const countryOfLocation = (location) => targetCountries.countryOf(location, ALL_COUNTRY_CODES);
 
 /** Projection covering every fact, for callers that load only what they need. */
 export const JOB_FACTS_PROJECTION = Object.freeze(Object.fromEntries([
@@ -45,8 +48,8 @@ function readFact(job, factName) {
 export function toCountryCode(value) {
   if (typeof value !== 'string' || !value.trim()) return null;
   const text = value.trim();
-  if (/^[a-z]{2}$/i.test(text)) return text.toUpperCase() === 'UK' ? 'GB' : text.toUpperCase();
-  return countryOf(text, ALL_COUNTRY_CODES);
+  const code = text.toUpperCase() === 'UK' ? 'GB' : text.toUpperCase();
+  return isCountryCode(code) ? code : countryOfLocation(text);
 }
 
 /** Every country a job is in: the stored field, else read from its location text. */
@@ -55,7 +58,7 @@ export function readJobCountryCodes(job) {
   if (stored.length > 0) return [...new Set(stored)];
   const locations = [job?.Location, job?.location, ...(job?.AllLocations ?? [])];
   return [...new Set(locations.map((location) => (
-    typeof location === 'string' ? countryOf(location, ALL_COUNTRY_CODES) : null)).filter(Boolean))];
+    typeof location === 'string' ? countryOfLocation(location) : null)).filter(Boolean))];
 }
 
 export function readIsRemote(job) {
@@ -116,13 +119,13 @@ const escapeRegex = (term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * readJobCountryCodes gives the exact answer afterwards.
  */
 export function buildCountryClause(countryCode) {
-  const country = COUNTRIES[countryCode];
-  const storedValues = [countryCode, country?.name].filter(Boolean);
+  const countryName = getCountryName(countryCode);
+  const storedValues = [countryCode, countryName];
   const clauses = FIELDS.countryCode.flatMap((path) => [path, `${path}.value`])
     .map((path) => ({ [path]: { $in: storedValues } }));
-  if (country) {
-    const terms = [...country.names, ...country.regions, ...country.cities].map(escapeRegex).join('|');
-    clauses.push({ Location: { $regex: terms, $options: 'i' } }, { AllLocations: { $regex: terms, $options: 'i' } });
-  }
+  const known = targetCountries.COUNTRIES?.[countryCode];
+  const terms = [countryName, ...(known?.names ?? []), ...(known?.regions ?? []), ...(known?.cities ?? [])]
+    .map(escapeRegex).join('|');
+  clauses.push({ Location: { $regex: terms, $options: 'i' } }, { AllLocations: { $regex: terms, $options: 'i' } });
   return { $or: clauses };
 }
