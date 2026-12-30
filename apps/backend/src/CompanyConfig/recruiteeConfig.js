@@ -1,9 +1,7 @@
+import { assertJobList } from '../core/board-request-helpers.js';
+import { createCompanyPages } from '../core/company-page-helpers.js';
 import { companySlugs } from './recruitee-companies.js';
-import {
-  REQUEST_TIMEOUT_MS, sleep, randomDelay, buildProxyUrl,
-  fetchJsonFromUrl, fetchRecruiteeOffers,
-} from './recruitee-fetch.js';
-
+import { randomDelay, fetchRecruiteeBoard } from './recruitee-fetch.js';
 
 const indianCities = [
   'bangalore', 'bengaluru', 'mumbai', 'delhi', 'new delhi',
@@ -15,106 +13,44 @@ const indianCities = [
   'surat', 'patna', 'ranchi', 'guwahati', 'bhopal'
 ];
 
+function hasIndiaLocation(offer) {
+  if (!Array.isArray(offer.locations) || offer.locations.length === 0) {
+    return false;
+  }
 
+  return offer.locations.some(loc => {
+    if (loc.country_code === 'IN') return true;
+    if (loc.country && loc.country.toLowerCase() === 'india') return true;
+    if (loc.city) {
+      const cityLower = String(loc.city).toLowerCase();
+      if (indianCities.some(c => cityLower.includes(c))) return true;
+    }
+    return false;
+  });
+}
+
+/** One company's offers in India, or null when it is not on Recruitee. */
+async function readRecruiteeBoard(slug) {
+  const board = await fetchRecruiteeBoard(slug);
+  if (!board) return null;
+  const offers = assertJobList(board.offers, 'offers');
+  const indiaOffers = offers.filter(hasIndiaLocation);
+  if (indiaOffers.length > 0) {
+    console.log(`[Recruitee] ${slug}: ${indiaOffers.length} matching jobs (${offers.length} total)`);
+  }
+  return indiaOffers.map((offer) => ({ ...offer, _slug: slug, _companyName: offer.company_name || slug }));
+}
 
 export const recruiteeConfig = {
   siteName: 'Recruitee Jobs',
 
-  _allJobsQueue: [],
-  _initialized: false,
+  hasIndiaLocation,
 
-  async initialize() {
-    if (this._initialized) return;
-
-    const via = process.env.WORKABLE_PROXY_URL ? 'proxy' : 'direct';
-    console.log(`[Recruitee] Fetching jobs from ${companySlugs.length} companies via ${via}...`);
-
-    let successCount = 0;
-    let notFoundCount = 0;
-    let errorCount = 0;
-
-    for (const slug of companySlugs) {
-      try {
-        const result = await fetchRecruiteeOffers(slug);
-
-        if (result.kind === 'not-found') {
-          notFoundCount++;
-          console.warn(`[Recruitee] ⚠️  ${slug}: 404 — skipping`);
-          await sleep(randomDelay());
-          continue;
-        }
-
-        if (result.kind !== 'ok') {
-          errorCount++;
-          console.error(`[Recruitee] ❌ ${slug}: ${result.error} — skipping`);
-          await sleep(randomDelay());
-          continue;
-        }
-
-        const data = result.data || {};
-        const offers = Array.isArray(data.offers) ? data.offers : [];
-
-        const indiaOffers = offers
-          .filter(offer => this.hasIndiaLocation(offer))
-          .map(offer => ({
-            ...offer,
-            _slug: slug,
-            _companyName: offer.company_name || slug,
-          }));
-
-        if (indiaOffers.length > 0) {
-          const companyName = indiaOffers[0]._companyName;
-          console.log(`[Recruitee] ✅ ${slug} (${companyName}): ${indiaOffers.length} India jobs (${offers.length} total)`);
-          this._allJobsQueue.push(...indiaOffers);
-          successCount++;
-        } else {
-          const companyName = offers[0]?.company_name || slug;
-          console.log(`[Recruitee]    ${slug} (${companyName}): ${offers.length} jobs, 0 in India`);
-        }
-      } catch (error) {
-        errorCount++;
-        console.error(`[Recruitee] ❌ ${slug}: ${error.message} — skipping`);
-      }
-
-      await sleep(randomDelay());
-    }
-
-    console.log(`[Recruitee] ✅ Summary: ${successCount} with India jobs | ${notFoundCount} not on Recruitee | ${errorCount} errors`);
-    console.log(`[Recruitee] 📊 Total India jobs queued: ${this._allJobsQueue.length}`);
-    this._initialized = true;
-  },
-
-  hasIndiaLocation(offer) {
-    if (!Array.isArray(offer.locations) || offer.locations.length === 0) {
-      return false;
-    }
-
-    return offer.locations.some(loc => {
-      if (loc.country_code === 'IN') return true;
-      if (loc.country && loc.country.toLowerCase() === 'india') return true;
-      if (loc.city) {
-        const cityLower = String(loc.city).toLowerCase();
-        if (indianCities.some(c => cityLower.includes(c))) return true;
-      }
-      return false;
-    });
-  },
-
-  async fetchPage(offset, limit) {
-    if (!this._initialized) {
-      await this.initialize();
-    }
-    const jobs = this._allJobsQueue.slice(offset, offset + limit);
-    return { jobs, total: this._allJobsQueue.length };
-  },
-
-  getJobs(data) {
-    return data.jobs || [];
-  },
-
-  getTotal(data) {
-    return data.total || 0;
-  },
+  ...createCompanyPages({
+    companies: companySlugs,
+    readCompany: readRecruiteeBoard,
+    delayMilliseconds: randomDelay,
+  }),
 
   extractJobID(offer) {
     return `recruitee_${offer._slug}_${offer.id}`;
