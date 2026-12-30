@@ -33,6 +33,8 @@ export const FEATURE_FLAGS = Object.freeze({
   autoArchiveCronEnabled: true,
   // Job alerts and reminders to seekers. They only go to people who turned them on.
   userEmailsEnabled: true,
+  // The /mcp connector for Claude, ChatGPT and other assistants.
+  mcpEnabled: true,
   // Fails CLOSED: this task permanently deletes personal data. An unreadable flag
   // must never start it.
   erasureCronEnabled: false,

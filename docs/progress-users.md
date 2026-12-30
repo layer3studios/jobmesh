@@ -1,43 +1,67 @@
 # Progress: users half of the backend (branch be/users)
 
-Backend only. Read this first after a restart, then continue at "Next".
-
-## Plan
-
-**B3 job alerts**
-1. Email: SES behind the same client shape as Resend, chosen by `EMAIL_PROVIDER`. Suppression list checked before every real send.
-2. `job_alerts` (saved searches) + routes. Off by default, daily or weekly, in the user's time zone.
-3. Worker: every few minutes take a small batch of due alerts, run each distinct search once, queue emails in `user_emails`, send them one by one. A ledger (`user_email_items`) stops the same job going to the same user twice.
-4. Signed unsubscribe link + List-Unsubscribe headers. SES events through a signature-checked SNS webhook.
-5. Reminders (saved job closing soon, follow-up due) through the same queue.
-6. Daily cap from the environment, off switch in feature flags.
-
-**B4 get noticed**: one queued, cached, per-user-limited AI task service; then match, resume fixes, cold email, LinkedIn link, tracker, interview prep, saved answers.
-
-**B6 MCP connector**: public read-only tools first, then OAuth and the signed-in tools.
+Backend only. Read this first after a restart, then continue at "Next". Routes with real example responses are in `api-users.md`.
 
 ## Done
 
-- Setup and code reading.
+**B3 job alerts**
+- Email provider chosen by `EMAIL_PROVIDER` (`resend` or `ses`). A suppression list is checked before every send.
+- Saved searches (`job_alerts`), daily or weekly in the user's time zone, off by default. A worker takes small batches, runs each distinct search once and queues emails in `user_emails`. `user_email_items` stops the same job going to the same user twice.
+- Signed one-click unsubscribe, List-Unsubscribe headers, SES bounces and complaints through a signature-checked SNS webhook.
+- Reminders: saved job closing soon, follow-up due.
+- Daily cap (`USER_EMAIL_DAILY_CAP`) and off switch (feature flag `userEmailsEnabled`).
+
+**B4 get noticed**
+- One AI task service: queued, cached, limited per user per day, with rule-based results when AI is unavailable.
+- Resume match, resume fixes, cold email, LinkedIn search link, tracker, interview prep, saved answers.
+
+**B6 MCP connector**
+- `POST /mcp` with three public tools and three signed-in tools, on the official SDK v2.
+- OAuth 2.1 with PKCE for the signed-in tools, consent page, and a list of connected apps the user can disconnect.
+- Off switch: feature flag `mcpEnabled`.
+
+All new user data is in the privacy export and erasure (`services/dpdp/seeker-data-service.js`).
 
 ## Next
 
-- B3.1 email provider.
+- See "Test runs" for what the last full run covered. After that only the final report is left.
 
 ## Decisions
 
-- Job fields from the jobs session (country, who can apply, visa, entry level, opportunity type) are read only in `services/shared/job-facts-adapter.js`. It accepts missing fields.
+- Job facts from the jobs session are read only in `services/shared/job-facts-adapter.js`. When be/jobs settles its field names, add them to `FIELDS` there. On 2026-12-30 it had not added any.
+- `target-countries.js` is imported as a whole module, because be/jobs removes its `COUNTRIES` export.
+- The follow-up date restarts on every stage change, and only applies to `applied`, `screening` and `assessment`.
+- Two new stages: `assessment` and `withdrawn`. The frontend list (`pipeline-stages.ts`) does not know them yet.
+- MCP uses `@modelcontextprotocol/server`, not `@modelcontextprotocol/sdk`: the old package only gets maintenance fixes, and the new one serves both the 2025 and the 2026 protocol.
+- The new SDK has no OAuth server, so there is a small one in `api/mcp/oauth-routes.js`. Only hashes of tokens are stored. A token works for `/mcp` only, never for the website's own API.
+- Apps register themselves (dynamic client registration). Client ID metadata documents are not supported yet; Claude and ChatGPT do not need them.
+- MCP answers leave out notes, contact details and resume text.
+
+## Known limits
+
+- `trust proxy` is not set in `server.js`. Behind a proxy every visitor has the same address, so limits per address are shared by all of them.
+- The existing erasure flow does not delete the `users` document itself. This branch did not change that.
 
 ## How to test
 
 From `apps/backend` (install once with `corepack pnpm install --no-frozen-lockfile --filter backend`):
 
 ```
-export MONGO_URI_TEST=mongodb://127.0.0.1:27017/jobmesh_users_test MONGO_URI=$MONGO_URI_TEST
+export MONGO_URI_TEST=mongodb://127.0.0.1:27017/jobmesh_users_test
 node --test --test-concurrency=1 "tests/**/*.test.js"      # everything
 node --test --test-concurrency=1 tests/path/one.test.js    # one file
 ```
 
-Baseline before any change: see "Test runs".
+Set only `MONGO_URI_TEST`. The test helper points the app at it.
 
 ## Test runs
+
+All runs: local database `jobmesh_users_test`, each on a clean copy of the commit.
+
+| When | Commit | Passed | Failed | New failures |
+|---|---|---|---|---|
+| Before any change (dev) | - | see note | 14, plus one file that was stopped by hand | - |
+| After B3 | 753b204 | 1681 | 15 | none |
+| After B4 | ecbe0d1 | 1704 | 15 | none |
+
+The first run had 1652 tests. The 15 are the 14 that already failed on dev, plus `leetcode-username-validation.test.js`. That one only fails with `--test-force-exit` (Node crashes while exiting) and passes without it.

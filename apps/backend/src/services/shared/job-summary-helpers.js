@@ -20,6 +20,7 @@ export function toJobSummary(job) {
   return {
     id: String(job._id),
     title,
+    isOpen: job.Status === 'active', // the same test the job board uses
     company: job.Company ?? job.companyName ?? null,
     location: job.Location ?? job.location ?? null,
     descriptionText,

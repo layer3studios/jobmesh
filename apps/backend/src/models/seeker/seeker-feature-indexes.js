@@ -11,6 +11,8 @@ import { ensureAiTaskIndexes } from './ai-task-model.js';
 import { ensureApplicationTrackerIndexes } from './application-tracker-model.js';
 import { ensureDailyUsageIndexes } from './daily-usage-model.js';
 import { ensureSavedAnswerIndexes } from './saved-answer-model.js';
+import { ensureOauthClientIndexes } from './oauth-client-model.js';
+import { ensureOauthGrantIndexes } from './oauth-grant-model.js';
 
 export async function ensureSeekerFeatureIndexes() {
   await ensureJobAlertIndexes();
@@ -22,4 +24,6 @@ export async function ensureSeekerFeatureIndexes() {
   await ensureApplicationTrackerIndexes();
   await ensureDailyUsageIndexes();
   await ensureSavedAnswerIndexes();
+  await ensureOauthClientIndexes();
+  await ensureOauthGrantIndexes();
 }

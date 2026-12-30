@@ -33,6 +33,8 @@ import { createAlertSettingsRouter } from './api/admin/alert-settings-routes.js'
 import { createResendWebhookRouter } from './api/public/resend-webhook-route.js';
 import { createSesWebhookRouter } from './api/public/ses-webhook-route.js';
 import { createEmailUnsubscribeRouter } from './api/public/email-unsubscribe-routes.js';
+import { createMcpRouter } from './api/mcp/mcp-routes.js';
+import seekerConnectedAppRouter from './api/seeker/seeker-connected-app-routes.js';
 import seekerAlertRouter from './api/seeker/seeker-alert-routes.js';
 import seekerCareerRouter from './api/seeker/seeker-career-routes.js';
 import { savedAnswerRouter, trackerRouter } from './api/seeker/seeker-tracker-routes.js';
@@ -95,6 +97,7 @@ import { corsMiddleware } from './middleware/cors-middleware.js';
 /** Mount the whole API onto an Express app. Called once, from server.js. */
 export function registerRoutes(app) {
   // ─── Middleware ───────────────────────────────────────────────────
+  app.use(createMcpRouter()); // before CORS: it checks origins and tokens itself
   app.use(corsMiddleware);
   // Svix signs the EXACT request bytes, so this one path takes the raw buffer.
   // It MUST precede the global express.json below: once json() has parsed the
@@ -162,6 +165,7 @@ export function registerRoutes(app) {
   app.use('/api/seeker/career', requireSeeker, seekerCareerRouter);
   app.use('/api/seeker/tracker', requireSeeker, trackerRouter);
   app.use('/api/seeker/saved-answers', requireSeeker, savedAnswerRouter);
+  app.use('/api/seeker/connected-apps', requireSeeker, seekerConnectedAppRouter);
   app.use('/api/employer/auth', createEmployerAuthRouter());
   app.use('/api/employer/company', requireEmployer, employerCulturePhotoRouter);
   app.use('/api/employer/company', requireEmployer, employerCompanyRouter);

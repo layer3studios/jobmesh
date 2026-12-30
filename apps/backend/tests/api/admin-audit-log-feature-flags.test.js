@@ -115,7 +115,7 @@ test('GET /feature-flags returns the default of every flag when the collection i
     validatorCronEnabled: true,
     postingDeadlineCronEnabled: true,
     autoArchiveCronEnabled: true,
-    userEmailsEnabled: true,
+    userEmailsEnabled: true, mcpEnabled: true,
     // Permanently deletes personal data, so it must be switched on by hand.
     erasureCronEnabled: false,
     // Guards a surface that has not launched, so it fails closed too.
@@ -159,7 +159,7 @@ test('PATCH rejects an unknown flag and a non-boolean value', async () => {
 
 test('a missing feature_flags doc fails OPEN for the runtime gate', async () => {
   await dropCollections('feature_flags');
-  for (const name of ['scraperCronEnabled', 'jdExtractionEnabled', 'aiScoringEnabled', 'publicApplyEnabled', 'validatorCronEnabled', 'postingDeadlineCronEnabled', 'autoArchiveCronEnabled', 'userEmailsEnabled']) {
+  for (const name of ['scraperCronEnabled', 'jdExtractionEnabled', 'aiScoringEnabled', 'publicApplyEnabled', 'validatorCronEnabled', 'postingDeadlineCronEnabled', 'autoArchiveCronEnabled', 'userEmailsEnabled', 'mcpEnabled']) {
     assert.equal(await isFeatureEnabled(name), true, `${name} must fail open`);
   }
   // An unknown name is enabled too — a gate must never be closed by a typo.

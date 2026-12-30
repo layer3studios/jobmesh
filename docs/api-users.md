@@ -382,6 +382,36 @@ Body: `{ "answer": "Immediately" }`. A question of the user's own also needs `"q
 
 `{ "data": { "isDeleted": true } }`, or `404 SAVED_ANSWER_NOT_FOUND`.
 
+## Connected apps (login)
+
+Claude, ChatGPT and other assistants the user connected (see "MCP connector" below).
+
+### `GET /api/seeker/connected-apps` → 200
+
+`host` is where the app sends people back to. The app chose `name` itself, so show both.
+
+```json
+{
+  "data": [
+    {
+      "id": "6b353ac5d6d249f2b6f8bea4",
+      "name": "Claude",
+      "host": "claude.ai",
+      "scopes": [
+        "jobmesh.read",
+        "jobmesh.save"
+      ],
+      "connectedAt": "2026-12-30T17:09:25.497Z",
+      "lastRenewedAt": "2026-12-30T17:09:25.524Z"
+    }
+  ]
+}
+```
+
+### `DELETE /api/seeker/connected-apps/:id` → 200
+
+`{ "data": { "isDisconnected": true } }`. The app loses access at once. Error: `404 CONNECTED_APP_NOT_FOUND`.
+
 ## Unsubscribe (public, signed link)
 
 `GET /api/public/email/unsubscribe?token=...` shows a small page with a button. `POST` to the same address unsubscribes; Gmail and other mail apps call it directly. A bad link answers `400`. The UI does not need to call these.
@@ -411,3 +441,196 @@ The emailed export (`/api/public/dpdp/export`) now carries the same object as `s
 
 - `POST /api/public/webhooks/ses`: Amazon SNS messages about SES bounces and complaints. `200` when handled, `403` when the signature or topic is wrong, `503` when `AWS_SES_SNS_TOPIC_ARN` is not set.
 - `POST /api/public/webhooks/resend`: unchanged address. Permanent bounces and complaints now also stop further email to that address.
+
+## MCP connector (called by assistants, not by the UI)
+
+Users add this address in Claude or ChatGPT: **`https://api.jobmesh.in/mcp`** (`PUBLIC_API_URL` + `/mcp`). A help page only needs that address and one sentence: "Add a custom connector, then sign in to JobMesh when asked."
+
+| Tool | Title | Login | Hints |
+|---|---|---|---|
+| `search_jobs` | Search jobs | no | read-only |
+| `get_job` | Get a job | no | read-only |
+| `list_companies` | List companies | no | read-only |
+| `match_my_resume` | Match my resume to a job | `jobmesh.read` | read-only |
+| `list_my_applications` | List my applications | `jobmesh.read` | read-only |
+| `save_job` | Save a job | `jobmesh.save` | writes, not destructive, safe to repeat |
+
+- Every job and company in an answer has its JobMesh `url`.
+- Inputs are strict: unknown fields and values out of range are refused.
+- Pages are small: up to 10 jobs, 25 companies or 25 applications. `hasMore` says whether there is another page.
+- Notes, contact details and resume text are never sent.
+
+### Example: `POST /mcp`
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "search_jobs",
+    "arguments": {
+      "keywords": "react",
+      "countryCode": "IN",
+      "limit": 1
+    }
+  }
+}
+```
+
+`result.structuredContent` of the answer (`content[0].text` holds the same as text):
+
+```json
+{
+  "jobs": [
+    {
+      "id": "6b353ac5d6d249f2b6f8bea2",
+      "title": "React Developer",
+      "company": "Acme",
+      "location": "Pune, India",
+      "workMode": "Remote",
+      "type": null,
+      "postedOn": "2026-12-30",
+      "url": "https://jobmesh.in/jobs/6b353ac5d6d249f2b6f8bea2"
+    }
+  ],
+  "page": 1,
+  "hasMore": false
+}
+```
+
+`get_job`:
+
+```json
+{
+  "id": "6b353ac5d6d249f2b6f8bea2",
+  "title": "React Developer",
+  "isOpen": true,
+  "company": "Acme",
+  "location": "Pune, India",
+  "countryCodes": [
+    "IN"
+  ],
+  "isRemote": true,
+  "isEntryLevel": true,
+  "offersVisa": null,
+  "type": null,
+  "closesOn": null,
+  "skills": [
+    "React",
+    "JavaScript",
+    "TypeScript"
+  ],
+  "minimumExperienceYears": 1,
+  "education": null,
+  "description": "Build pages in React with a small team. You know JavaScript and have shipped a project.",
+  "isDescriptionShortened": false,
+  "url": "https://jobmesh.in/jobs/6b353ac5d6d249f2b6f8bea2"
+}
+```
+
+`list_companies`:
+
+```json
+{
+  "companies": [
+    {
+      "name": "Acme",
+      "openJobs": 1,
+      "cities": [
+        "Pune"
+      ],
+      "url": "https://jobmesh.in/company/acme"
+    }
+  ],
+  "page": 1,
+  "hasMore": false
+}
+```
+
+`match_my_resume`:
+
+```json
+{
+  "job": {
+    "id": "6b353ac5d6d249f2b6f8bea2",
+    "title": "React Developer",
+    "company": "Acme",
+    "url": "https://jobmesh.in/jobs/6b353ac5d6d249f2b6f8bea2"
+  },
+  "skillsLabel": "2 of 3 skills",
+  "skillsFound": [
+    "React",
+    "JavaScript"
+  ],
+  "skillsMissing": [
+    "TypeScript"
+  ],
+  "blockers": [],
+  "thingsToCheck": [
+    {
+      "type": "country",
+      "status": "check",
+      "message": "The job is in India. Add the countries you can work in to check this."
+    },
+    {
+      "type": "experience",
+      "status": "check",
+      "message": "The job asks for 1+ year of experience. Your resume shows 0."
+    }
+  ]
+}
+```
+
+`save_job`:
+
+```json
+{
+  "isSaved": true,
+  "wasAlreadySaved": false,
+  "title": "React Developer",
+  "url": "https://jobmesh.in/jobs/6b353ac5d6d249f2b6f8bea2"
+}
+```
+
+`list_my_applications`:
+
+```json
+{
+  "applications": [
+    {
+      "jobId": "6b353ac5d6d249f2b6f8bea2",
+      "title": "React Developer",
+      "company": "Acme",
+      "stage": "applied",
+      "appliedOn": "2026-12-24",
+      "isFollowUpDue": true,
+      "url": "https://jobmesh.in/jobs/6b353ac5d6d249f2b6f8bea2"
+    }
+  ],
+  "totalCount": 1,
+  "page": 1,
+  "hasMore": false
+}
+```
+
+### Answers other than 200
+
+| Status | When |
+|---|---|
+| `401` + `WWW-Authenticate` | A login tool without a token, or a token that has expired. The app then starts the sign-in. |
+| `403` | The token lacks the scope, or a foreign website called |
+| `405` | `GET` and `DELETE`: the server keeps no sessions |
+| `429` | More than 60 calls a minute for one user, or 300 for one address |
+| `503` | Switched off with the feature flag `mcpEnabled` |
+
+### Sign-in
+
+OAuth 2.1 with PKCE (S256), public clients, no secrets. Apps find everything through `/.well-known/oauth-protected-resource/mcp`.
+
+| Address | Use |
+|---|---|
+| `POST /oauth/register` | The app registers itself. Unused apps are deleted after a day. |
+| `GET /oauth/authorize` | The page "Connect ... to JobMesh?". Without a login it links to `/login` first. |
+| `POST /oauth/token` | Code or refresh token for new tokens. Access lasts 1 hour, refresh 60 days since last use. |
+| `POST /oauth/revoke` | The app disconnects itself |

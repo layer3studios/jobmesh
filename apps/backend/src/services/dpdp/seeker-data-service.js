@@ -16,6 +16,7 @@ const SEEKER_COLLECTIONS = Object.freeze([
   { name: 'saved_answers', exportKey: 'savedAnswers' },
   { name: 'seeker_ai_tasks', exportKey: 'aiRequests' },
   { name: 'seeker_daily_usage', exportKey: 'dailyUsage' },
+  { name: 'oauth_grants', exportKey: 'connectedApps' },
 ]);
 
 /** Fields these features added to the user document. */
@@ -27,10 +28,10 @@ const EXPORTED_USER_FIELDS = Object.freeze([
   'dismissedJobs', ...USER_FIELDS,
 ]);
 
-/** Bookkeeping ids mean nothing to the person reading their export. */
-function toExportRow({ _id, userId, queryKey, uniqueKey, cacheKey, ...row }) {
-  return row;
-}
+/** Bookkeeping ids and token hashes mean nothing to the person reading their export. */
+const isInternalField = (name) => ['_id', 'userId', 'queryKey', 'uniqueKey', 'cacheKey', 'codeChallenge'].includes(name)
+  || name.endsWith('Hash');
+const toExportRow = (row) => Object.fromEntries(Object.entries(row).filter(([name]) => !isInternalField(name)));
 
 /** Everything JobMesh keeps for this seeker, or null when there is no such user. */
 export async function buildSeekerDataExport(userId) {
