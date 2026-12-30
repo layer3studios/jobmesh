@@ -16,6 +16,10 @@ Read this first after a restart, then continue from "Next".
 - B2 YC: daily import at 05:00 (`npm run import:yc-companies` runs it by hand), 6,429 companies, matched to our boards with proof.
 - B2 full suite: the same 15 failures as before the work, no new ones.
 - B5: map, company page, YC list, funding rounds with admin API, hiring addresses, salaries. All under `/api/public/explore`, documented in `docs/api-jobs.md`.
+- B5 full suite: 1,747 tests, 1,732 pass, the same 15 failures as before the work.
+
+## Merging with be/users
+Only `pnpm-lock.yaml` conflicts: take either side and run `pnpm install`. That branch reads job facts through `services/shared/job-facts-adapter.js`, whose names match ours. It also looks for `closesAt` and `hiringEmail` on a job, which this branch does not store: hiring addresses are per company, in `hiring_emails`.
 
 ## Next
 Nothing planned. The user reviews and opens the pull request.
