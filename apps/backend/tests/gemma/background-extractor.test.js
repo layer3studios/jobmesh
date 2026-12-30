@@ -74,3 +74,22 @@ test('extraction failure rejects so the fire-and-forget caller can catch it', as
   // And the fire-and-forget usage pattern itself never throws:
   await assert.doesNotReject(async () => { await extractAndStoreRequirements(doc, failingClient).catch(() => {}); });
 });
+
+test('a new scraped job without an _id is stored by its JobID', async () => {
+  const jobs = await col('jobs');
+  const scrapedJob = { JobID: 'greenhouse_acme_1', JobTitle: 'React Dev', Company: 'Acme', Description: 'Build UIs' };
+  await jobs.insertMany([
+    { ...scrapedJob, sourceSite: 'Greenhouse Jobs' },
+    { JobID: 'greenhouse_acme_2', sourceSite: 'Greenhouse Jobs' },
+    { JobID: 'greenhouse_acme_1', source: 'native' },
+  ]);
+  await extractAndStoreRequirements(scrapedJob, mockClient());
+  const parsedJobs = await jobs.find({ parsedRequirements: { $exists: true } }).toArray();
+  assert.deepEqual(parsedJobs.map((job) => [job.JobID, job.sourceSite]), [['greenhouse_acme_1', 'Greenhouse Jobs']]);
+});
+
+test('a job with neither identifier is refused before any AI call', async () => {
+  const client = mockClient();
+  await assert.rejects(() => extractAndStoreRequirements({ JobTitle: 't', Description: 'd' }, client), /no _id or JobID/);
+  assert.equal(client.calls, 0);
+});

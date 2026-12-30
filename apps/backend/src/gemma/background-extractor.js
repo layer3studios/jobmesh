@@ -19,6 +19,15 @@ function readJdFields(jobDoc) {
 }
 
 /**
+ * How to find the stored job. A job fresh from the scraper has no _id yet, only a
+ * JobID; updating by an undefined _id matches nothing and loses the paid-for result.
+ */
+function buildJobQuery(jobDoc) {
+  if (jobDoc._id) return { _id: jobDoc._id };
+  return { JobID: jobDoc.JobID, sourceSite: { $exists: true } };
+}
+
+/**
  * Extract requirements for one job and persist them. `client` is injectable for
  * tests; it defaults to the real-time (scoring) pool, which is correct for the
  * employer post-create path. The scraper's batch loop passes its own pool's
@@ -33,13 +42,15 @@ export async function extractAndStoreRequirements(jobDoc, client = null) {
   if (isNative && !EMPLOYER_JD_EXTRACTION_ENABLED) return;
   if (!isNative && !SCRAPER_JD_EXTRACTION_ENABLED) return;
 
+  if (!jobDoc._id && !jobDoc.JobID) throw new Error('extractAndStoreRequirements: job has no _id or JobID');
+
   const aiClient = client ?? (isNative ? getEmployerAiClient() : getScraperAiClient());
   if (!aiClient) throw new Error('extractAndStoreRequirements: Gemma is not configured');
 
   const parsedRequirements = await extractRequirementsFromJD(readJdFields(jobDoc), aiClient);
 
   const jobs = await col('jobs');
-  await jobs.updateOne({ _id: jobDoc._id }, { $set: { parsedRequirements } });
+  await jobs.updateOne(buildJobQuery(jobDoc), { $set: { parsedRequirements } });
 }
 
 export default extractAndStoreRequirements;
