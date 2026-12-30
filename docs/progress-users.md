@@ -24,7 +24,19 @@ All new user data is in the privacy export and erasure (`services/dpdp/seeker-da
 
 ## Next
 
-- See "Test runs" for what the last full run covered. After that only the final report is left.
+Everything in the brief is built. Left to do, all outside this branch's code:
+
+- Set the environment variables below, then try real sending (SES, SNS, Gmail's unsubscribe button), real AI answers, and a real connection from Claude and ChatGPT. None of these has been tried.
+- When be/jobs stores a closing date and a hiring email, check the two constants in `job-facts-adapter.js`.
+- The UI: `api-users.md` has every route. It must learn the stages `assessment` and `withdrawn`.
+
+## New environment variables
+
+All are explained in `apps/backend/.env.example`.
+
+- Must be set in production: `PUBLIC_API_URL` (`https://api.jobmesh.in`; unsubscribe links and the MCP sign-in break without it), `EMAIL_LINK_SECRET`, `ALERT_EMAIL_FROM_ADDRESS`, `EMAIL_POSTAL_ADDRESS`.
+- For SES: `EMAIL_PROVIDER=ses`, `AWS_SES_REGION`, `AWS_SES_ACCESS_KEY_ID`, `AWS_SES_SECRET_ACCESS_KEY`, `AWS_SES_CONFIGURATION_SET`, `AWS_SES_SNS_TOPIC_ARN`.
+- Limits with defaults: `USER_EMAIL_DAILY_CAP` (100), `SEEKER_AI_DAILY_LIMIT` (20).
 
 ## Decisions
 
@@ -69,5 +81,6 @@ All runs: local database `jobmesh_users_test`, each on a clean copy of the commi
 | Before any change (dev) | - | see note | 14, plus one file that was stopped by hand | - |
 | After B3 | 753b204 | 1681 | 15 | none |
 | After B4 | ecbe0d1 | 1704 | 15 | none |
+| After B6 and the job facts | cb59986 | 1733 | 15 | none |
 
 The first run had 1652 tests. The 15 are the 14 that already failed on dev, plus `leetcode-username-validation.test.js`. That one only fails with `--test-force-exit` (Node crashes while exiting) and passes without it.
