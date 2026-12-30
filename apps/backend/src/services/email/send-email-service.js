@@ -1,5 +1,5 @@
 // FILE: src/services/email/send-email-service.js
-// Fire-and-forget transactional email over Resend. CONTRACT: this function
+// Fire-and-forget transactional email over Resend or SES. CONTRACT: this function
 // NEVER rejects — every failure path resolves to { sent: false, code, emailId:
 // null }, so callers can await it (or not) without a try/catch and never break
 // their own flow. Dependencies are injectable so tests never touch the network.
@@ -12,6 +12,15 @@ import {
 import { getEmailClient as defaultGetEmailClient } from './email-client.js';
 import { EMAIL_ERROR_CODES } from './email-constants.js';
 
+const CODE_BY_ERROR_NAME = Object.freeze({
+  rate_limit_exceeded: EMAIL_ERROR_CODES.RATE_LIMITED,
+  recipient_suppressed: EMAIL_ERROR_CODES.RECIPIENT_SUPPRESSED,
+  delivery_unknown: EMAIL_ERROR_CODES.DELIVERY_UNKNOWN,
+  // Resend already has this idempotency key: an earlier attempt got through.
+  invalid_idempotent_request: EMAIL_ERROR_CODES.DELIVERY_UNKNOWN,
+  concurrent_idempotent_requests: EMAIL_ERROR_CODES.DELIVERY_UNKNOWN,
+});
+
 let disabledLogged = false;
 
 function failure(code) {
@@ -23,11 +32,9 @@ function recipientDomain(to) {
   return typeof to === 'string' ? to.split('@')[1] || 'unknown' : 'unknown';
 }
 
-/** Map a Resend error object/exception to one of our stable codes. */
+/** Map a provider error object/exception to one of our stable codes. */
 function codeForError(error) {
-  return error?.name === 'rate_limit_exceeded'
-    ? EMAIL_ERROR_CODES.RATE_LIMITED
-    : EMAIL_ERROR_CODES.SEND_FAILED;
+  return CODE_BY_ERROR_NAME[error?.name] ?? EMAIL_ERROR_CODES.SEND_FAILED;
 }
 
 /**
@@ -38,7 +45,7 @@ function codeForError(error) {
  * Idempotency-Key header via the SDK's second send() argument.
  */
 export async function sendTransactionalEmail(
-  { to, subject, html, text, attachments, idempotencyKey },
+  { to, subject, html, text, attachments, headers, fromAddress, idempotencyKey },
   deps = {},
 ) {
   const {
@@ -68,7 +75,7 @@ export async function sendTransactionalEmail(
   }
 
   const payload = {
-    from: `${EMAIL_FROM_NAME} <${EMAIL_FROM_ADDRESS}>`,
+    from: `${EMAIL_FROM_NAME} <${fromAddress || EMAIL_FROM_ADDRESS}>`,
     to,
     subject,
     html,
@@ -76,6 +83,7 @@ export async function sendTransactionalEmail(
   };
   if (EMAIL_REPLY_TO_ADDRESS) payload.replyTo = EMAIL_REPLY_TO_ADDRESS;
   if (attachments) payload.attachments = attachments;
+  if (headers) payload.headers = headers;
 
   try {
     const options = idempotencyKey ? { idempotencyKey } : undefined;

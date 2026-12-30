@@ -8,6 +8,11 @@ export const EMAIL_ERROR_CODES = Object.freeze({
   INVALID_RECIPIENT: 'INVALID_RECIPIENT',
   SEND_FAILED: 'SEND_FAILED',
   RATE_LIMITED: 'RATE_LIMITED',
+  // The address bounced for good or complained. Never retry.
+  RECIPIENT_SUPPRESSED: 'RECIPIENT_SUPPRESSED',
+  // The provider never answered, so the email may have gone out. Never retry
+  // unless the provider supports idempotency keys.
+  DELIVERY_UNKNOWN: 'DELIVERY_UNKNOWN',
 });
 
 // Resend's hard limit is 40MB per email AFTER Base64 encoding (~+33% overhead).
