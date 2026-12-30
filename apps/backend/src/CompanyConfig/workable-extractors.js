@@ -2,6 +2,10 @@
 // Per-field readers for one Workable posting. Split out of workableConfig.js
 // (section 2).
 
+import { StripHtml, SanitizeHtml } from '../utils.js';
+import { normalizeWorkplaceType, normalizeEmploymentType } from '../core/Locationprefilters.js';
+import { normalizeArray } from '../core/jobExtractor.js';
+
 const workableExtractors = {
     extractJobID(job) {
         return `workable_${job.id}`;
