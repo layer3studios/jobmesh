@@ -77,6 +77,9 @@ export const AUDIT_EVENTS = Object.freeze({
   OPPORTUNITY_CREATED: 'opportunity_created',
   OPPORTUNITY_UPDATED: 'opportunity_updated',
   OPPORTUNITY_EXPIRED: 'opportunity_expired',
+  FUNDED_STARTUP_CREATED: 'funded_startup_created',
+  FUNDED_STARTUP_UPDATED: 'funded_startup_updated',
+  FUNDED_STARTUP_DELETED: 'funded_startup_deleted',
 });
 
 /** True when `value` is one of the frozen enum's values. */

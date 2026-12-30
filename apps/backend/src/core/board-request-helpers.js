@@ -57,11 +57,12 @@ export async function requestBoard(url, {
   body,
   timeoutMilliseconds = DEFAULT_TIMEOUT_MILLISECONDS,
   isText = false,
+  maximumBytes = 0, // 0: no limit
 } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMilliseconds);
   try {
-    const response = await fetch(url, { method, headers, body, signal: controller.signal });
+    const response = await fetch(url, { method, headers, body, signal: controller.signal, size: maximumBytes });
     const bodyText = await response.text();
     if (BOARD_GONE_STATUSES.has(response.status)) return null;
     if (!response.ok) throw createStatusError(response);

@@ -20,6 +20,8 @@ import { ensureEmailEventIndexes } from './models/admin/email-event-model.js';
 import { ensureBlogPostIndexes } from './models/content/blog-post-model.js';
 import { ensureOpportunityIndexes } from './models/explore/opportunity-model.js';
 import { ensureYcCompanyIndexes } from './models/explore/yc-company-model.js';
+import { ensureFundedStartupIndexes } from './models/explore/funded-startup-model.js';
+import { ensureHiringEmailIndexes } from './models/explore/hiring-email-model.js';
 import { ensureResumeDirectory } from './services/public/resume-storage-service.js';
 import { ensureLogoDirectory } from './services/employer/logo-storage-service.js';
 import { ensureAvatarDirectory } from './services/employer/avatar-storage-service.js';
@@ -69,6 +71,8 @@ export async function runBootSequence() {
     await ensureBlogPostIndexes();
     await ensureOpportunityIndexes();
     await ensureYcCompanyIndexes();
+    await ensureFundedStartupIndexes();
+    await ensureHiringEmailIndexes();
     await ensureEmployerAccessIndexes();
     await ensureCompanyIndexes();
     await ensureStageIndexes();

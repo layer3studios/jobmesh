@@ -80,7 +80,8 @@ test('a job card carries its facts with the words that prove them, and no privat
   const [job] = body.jobs;
   assert.equal(job.visaSponsorshipQuote, 'We cannot sponsor visas.');
   assert.equal(job.entryLevelQuote, '5+ years of experience.');
-  assert.deepEqual(job.places, [{ countryCode: 'US', city: 'Austin' }, { countryCode: 'US', city: 'New York' }]);
+  assert.deepEqual(job.places.map(({ countryCode, city }) => [countryCode, city]), [['US', 'Austin'], ['US', 'New York']]);
+  assert.ok(job.places.every((place) => Number.isFinite(place.latitude) && Number.isFinite(place.longitude)));
   assert.equal('Description' in job || 'JobID' in job || 'factsVersion' in job, false);
 });
 

@@ -15,17 +15,18 @@ export function getLocationTexts(job) {
 }
 
 /**
- * places holds every country/city pair. countryCode and city are the main one: the
+ * places holds every country/city pair, with the city's coordinates for the map. countryCode and city are the main one: the
  * first in a country JobMesh covers, so "San Francisco; Pune" on an India board is Pune.
  * "Cambridge" alone could be in two countries, so its country stays null.
  */
 export function readLocationFacts(job) {
   const places = [];
   const quotes = [];
-  const addPlace = ({ countryCode, city }, text) => {
+  const addPlace = ({ countryCode, city, latitude = null, longitude = null }, text) => {
     if (places.length >= MAXIMUM_PLACES) return;
     if (places.some((place) => place.countryCode === countryCode && place.city === city)) return;
-    places.push({ countryCode, city });
+    // The resolver knew which Springfield it is, and the name alone no longer does.
+    places.push({ countryCode, city, ...(city && latitude !== null && { latitude, longitude }) });
     quotes.push(toQuote(text));
   };
   for (const text of getLocationTexts(job)) {

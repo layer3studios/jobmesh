@@ -14,9 +14,11 @@ Read this first after a restart, then continue from "Next".
 - B2 Types: tagged on every job (`opportunityType`), filter in the feed.
 - B2 Opportunities: collection, admin API, public API, 12 entries read on their official pages (`npm run seed:opportunities`).
 - B2 YC: daily import at 05:00 (`npm run import:yc-companies` runs it by hand), 6,429 companies, matched to our boards with proof.
+- B2 full suite: the same 15 failures as before the work, no new ones.
+- B5: map, company page, YC list, funding rounds with admin API, hiring addresses, salaries. All under `/api/public/explore`, documented in `docs/api-jobs.md`.
 
 ## Next
-1. B5: map, company, funding, hiring emails, salary.
+Nothing planned. The user reviews and opens the pull request.
 
 ## Deploying B1
 1. Before the new version goes live: `node src/tasks/migrate-job-facts-script.js --dry-run`, then without `--dry-run` and with `--refetch-places`. The running version ignores the new fields.
@@ -29,7 +31,17 @@ Read this first after a restart, then continue from "Next".
 1. After the deploy: `npm run seed:opportunities`, once.
 2. `npm run import:yc-companies`, once. After that it runs daily with the scraper schedule.
 
+## Deploying B5
+Nothing extra. `companyKey` and the coordinates in `places` come with the B1 migration. If that already ran on some data before B5, run it once more with `--all`.
+Hiring addresses are collected daily at 11:00 (`npm run collect:hiring-emails` by hand), 60 company sites per day, each about once a month.
+
 ## Decisions
+- Companies are joined by `companyKey`, the name without spaces and signs. A YC company is shown on a company page only when its board is proven to be the same company.
+- The hiring trend is "unknown" until a company has been watched for eight weeks, because jobs that closed before that were never seen.
+- Salaries: the middle of stated yearly ranges, last twelve months, the same posting in many cities counted once, at least five postings.
+- Funding: Crunchbase, PitchBook, Tracxn, CB Insights and Dealroom links are refused as a source. The collection starts empty.
+- Hiring addresses: role names only (careers@, jobs@, hr@ …), on the company's own domain, and only when the words around them are about applying. Most careers@ addresses in postings are for disability accommodations or fraud reports and are left out. They are dropped after 180 days without being seen.
+- Company sites are read only for YC companies that are hiring. robots.txt is respected.
 - A YC company is matched to a board only when a saved posting on it names the company's exact website. Names alone were wrong for several (the board "cohere" is cohere.com, YC's Cohere is cohere.io). The posting's link is stored as proof.
 - The YC list is read one batch at a time (about 100 MB of memory in all, 35 seconds). Logos and long descriptions are not kept.
 - Not seeded: Mitacs Globalink 2027 and DAAD RISE 2027 (closed), Outreachy (next round has no dates yet), MLH Fellowship and LFX Mentorship (their pages could not be read far enough to confirm who may apply), EPFL, OIST, A*STAR, PM Internship and NAPS (pages did not load without a browser).

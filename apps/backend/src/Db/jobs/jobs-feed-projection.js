@@ -29,7 +29,7 @@
  * stack trace. Grep the seeker components before trimming this further.
  */
 export const FEED_PROJECTION = {
-  JobTitle: 1, Company: 1, Location: 1, PostedDate: 1,
+  JobTitle: 1, Company: 1, companyKey: 1, Location: 1, PostedDate: 1,
   ApplicationURL: 1, DirectApplyURL: 1,
   Department: 1, ContractType: 1, WorkplaceType: 1, IsRemote: 1,
   SalaryMin: 1, SalaryMax: 1, SalaryCurrency: 1, SalaryInfo: 1,

@@ -7,9 +7,7 @@
 // posting is kept as the proof.
 
 import { findPostingNamingWebsite } from '../../Db/jobs/board-proof-queries.js';
-
-/** "FurtherAI" → "furtherai" */
-export const toCompanyKey = (text) => String(text ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+import { toCompanyKey } from '../../core/company-key-helpers.js';
 
 /** "https://www.gusto.com/jobs" → "gusto.com" */
 export const readWebsiteHost = (website) => (URL.parse(website ?? '')?.hostname ?? '').replace(/^www\./, '') || null;

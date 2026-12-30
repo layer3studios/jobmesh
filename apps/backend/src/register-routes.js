@@ -35,6 +35,8 @@ import { createSeoRouter } from './api/admin/seo-routes.js';
 import { createBlogAdminRouter } from './api/admin/blog-routes.js';
 import { createPublicBlogRouter } from './api/public/public-blog-routes.js';
 import { adminOpportunitiesRouter } from './api/admin/opportunities-routes.js';
+import { adminFundedStartupsRouter } from './api/admin/funded-startups-routes.js';
+import { publicExploreRouter } from './api/public/public-explore-routes.js';
 import { publicOpportunitiesRouter } from './api/public/public-opportunities-routes.js';
 import { createPublicFlagsRouter } from './api/public/public-flags-routes.js';
 import { createCompanyHealthRouter } from './api/admin/company-health-routes.js';
@@ -143,6 +145,7 @@ export function registerRoutes(app) {
   app.use('/api/admin/seo', requireAdmin, createSeoRouter());
   app.use('/api/admin/blog', requireAdmin, createBlogAdminRouter());
   app.use('/api/admin/opportunities', requireAdmin, adminOpportunitiesRouter);
+  app.use('/api/admin/funded-startups', requireAdmin, adminFundedStartupsRouter);
   app.use('/api/public/flags', createPublicFlagsRouter());
   app.use('/api/public/webhooks/resend', createResendWebhookRouter());
   app.use('/api/admin', adminRouter);
@@ -195,6 +198,7 @@ export function registerRoutes(app) {
   app.use('/api/public/resume-download', resumeDownloadRouter); // signed-token PDF stream (before the apply catch-all)
   app.use('/api/public/blog', createPublicBlogRouter()); // published blog posts (before the apply catch-all)
   app.use('/api/public/opportunities', publicOpportunitiesRouter); // curated programmes (before the apply catch-all)
+  app.use('/api/public/explore', publicExploreRouter); // map, companies, salaries (before the apply catch-all)
   app.use('/api/public/company-logo', companyLogoRouter); // unauthenticated careers-page logo (before the apply catch-all)
   app.use('/api/public/culture-photo', culturePhotoRouter); // unauthenticated careers-page photos (before the apply catch-all)
   app.use('/api/public/avatar', employerAvatarRouter); // unauthenticated interviewer photo (before the apply catch-all)

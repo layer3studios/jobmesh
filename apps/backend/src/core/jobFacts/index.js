@@ -2,6 +2,7 @@
 // Everything JobMesh states about a posting beyond its own fields. Rules, not AI. Each
 // answer comes with the words that prove it, and is "unknown" when nothing does.
 
+import { toCompanyKey } from '../company-key-helpers.js';
 import { toSentences } from './posting-text.js';
 import { readLocationFacts } from './location-facts.js';
 import { readWorkMode } from './work-mode.js';
@@ -30,6 +31,7 @@ export function readJobFacts(job) {
   const work = readWorkMode(job, sentences);
   const entry = readEntryLevel(job, sentences);
   return {
+    companyKey: toCompanyKey(job.Company) || null, // the same company on every source
     ...location,
     ...work,
     ...readWhoCanApply(job, sentences, work.workMode),

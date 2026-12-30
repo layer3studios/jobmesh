@@ -48,7 +48,8 @@ Example: `GET /api/seeker/jobs?country=GB&payCurrency=GBP&limit=1`
       "DirectApplyURL": "https://jobs.ashbyhq.com/ramp/085e48b9-793b-4d35-840f-bd3f36640648/application",
       "PostedDate": "2026-12-19T06:52:51.685Z",
       "listedAt": "2026-12-19T06:52:51.685Z",
-      "places": [{ "countryCode": "GB", "city": "London" }],
+      "companyKey": "ramp",
+      "places": [{ "countryCode": "GB", "city": "London", "latitude": 51.5085, "longitude": -0.1257 }],
       "countryCode": "GB",
       "city": "London",
       "locationQuote": "London, UK",
@@ -89,7 +90,7 @@ value is `unknown` (or null) and the quote is null. Show the quote next to the a
 
 | Field | Values | Quote |
 |---|---|---|
-| `places` | every place, main one also in `countryCode` and `city`. A null country means the city name exists in several countries ("Cambridge") | `locationQuote` |
+| `places` | every place, with the city's coordinates; main one also in `countryCode` and `city`. A null country means the city name exists in several countries ("Cambridge") | `locationQuote` |
 | `workMode` | `remote`, `hybrid`, `on-site`, `unknown` | `workModeQuote` |
 | `applyScope` | `countries` (see `applyCountryCodes`), `worldwide`, `unknown` | `applyQuote` |
 | `visaSponsorship` | `yes`, `no`, `unknown` | `visaSponsorshipQuote` |
@@ -209,3 +210,231 @@ One entry is returned as `{ "data": { "opportunity": { … } } }`, with the fiel
   }
 }
 ```
+
+## GET /api/public/explore/map
+
+The jobs map, in three steps. Open jobs only, cached for 30 minutes. A job in two cities counts
+once in each, and once in their country. Any page that shows it must credit the coordinates:
+"City data © GeoNames, CC BY 4.0", linked to https://www.geonames.org/.
+
+**1. Countries:** `GET /api/public/explore/map`. The coordinates are where the country's people
+live on average, for its marker.
+
+```json
+{
+  "data": {
+    "countries": [
+      { "countryCode": "US", "name": "United States", "latitude": 37.3327, "longitude": -93.7851, "openJobs": 250, "entryLevelJobs": 19 },
+      { "countryCode": "CA", "name": "Canada", "latitude": 46.3946, "longitude": -87.6627, "openJobs": 66, "entryLevelJobs": 1 }
+    ]
+  }
+}
+```
+
+**2. Cities:** `GET /api/public/explore/map?country=IN`. `jobsWithoutCity` counts jobs that name
+the country and no city, such as "Remote, India".
+
+```json
+{
+  "data": {
+    "country": { "countryCode": "IN", "name": "India", "latitude": 21.1008, "longitude": 78.3993 },
+    "cities": [
+      { "city": "Bengaluru", "latitude": 12.9719, "longitude": 77.5937, "openJobs": 34, "entryLevelJobs": 1 },
+      { "city": "Chennai", "latitude": 13.0878, "longitude": 80.2785, "openJobs": 1, "entryLevelJobs": 0 }
+    ],
+    "jobsWithoutCity": 2
+  }
+}
+```
+
+**3. Companies:** `GET /api/public/explore/map?country=IN&city=Bengaluru`, at most 200, the most
+jobs first. Other spellings work too ("Bangalore"). The jobs themselves are
+`GET /api/seeker/jobs?country=IN&city=Bengaluru`.
+
+```json
+{
+  "data": {
+    "country": { "countryCode": "IN", "name": "India", "latitude": 21.1008, "longitude": 78.3993 },
+    "city": "Bengaluru",
+    "companyCount": 3,
+    "companies": [
+      { "companyKey": "meesho", "companyName": "Meesho", "openJobs": 22, "entryLevelJobs": 0 },
+      { "companyKey": "gitlab", "companyName": "Gitlab", "openJobs": 11, "entryLevelJobs": 0 }
+    ]
+  }
+}
+```
+
+Two cities with one name in one country, such as Springfield, are two markers but one name:
+step 3 lists the companies of both.
+
+## GET /api/public/explore/companies/:companyKey
+
+One company. The key comes from the map or from `companyKey` on a job card; the plain name works
+too. 404 with the code `COMPANY_NOT_FOUND` when nothing is known. Cached for 30 minutes.
+
+```json
+{
+  "data": {
+    "company": {
+      "companyKey": "supabase",
+      "companyName": "Supabase",
+      "openJobs": 35,
+      "entryLevelJobs": 0,
+      "countries": [{ "countryCode": "US", "name": "United States", "openJobs": 2 }, { "countryCode": "GB", "name": "United Kingdom", "openJobs": 1 }],
+      "cities": [{ "city": "London", "openJobs": 1 }, { "city": "New York", "openJobs": 1 }],
+      "opportunityTypes": [{ "opportunityType": "job", "openJobs": 35 }],
+      "latestJobs": [
+        { "_id": "6b35426badfb3aa14837b02e", "JobTitle": "Senior Product Designer", "city": null, "countryCode": null, "entryLevel": "no", "listedAt": "2026-12-21T17:28:47.079Z", "opportunityType": "job", "workMode": "remote" }
+      ],
+      "hiringTrend": {
+        "direction": "unknown",
+        "newJobsLast4Weeks": 4,
+        "newJobsPrevious4Weeks": 9,
+        "weeks": [{ "weekEndsAt": "2026-11-11T17:43:38.346Z", "newJobs": 2 }, "… eight weeks, oldest first"]
+      },
+      "yc": {
+        "slug": "supabase", "name": "Supabase", "ycUrl": "https://www.ycombinator.com/companies/supabase", "website": "https://supabase.com",
+        "oneLiner": "Build in a weekend. Scale to millions.", "batch": "Summer 2020", "status": "Active", "stage": "Growth",
+        "industry": "B2B", "teamSize": 120, "locations": "Singapore, Singapore; Remote", "isHiring": false
+      },
+      "fundingRounds": [],
+      "hiringEmails": []
+    }
+  }
+}
+```
+
+- `latestJobs` has at most five, `countries` and `cities` at most ten.
+- `hiringTrend.direction` is `growing`, `steady`, `slowing` or `unknown`. It stays `unknown` until
+  we have watched the company for eight weeks: jobs that closed before that were never seen.
+- `yc` is null unless the company is proven to be that YC company. Link to `ycUrl`.
+- `fundingRounds` has the entries described below.
+- `hiringEmails`: `[{ "email", "quote", "sourceType", "sourceUrl", "lastSeenAt" }]`. `sourceType`
+  is `job-post` or `company-site`. Always show `sourceUrl`.
+
+## GET /api/public/explore/yc-companies
+
+Y Combinator companies by name, 20 per page: `?country=IN`, `?isHiring=true` (YC says so),
+`?hasJobBoard=true` (their jobs are in our feed), `?page=2`.
+
+```json
+{
+  "data": {
+    "companies": [
+      {
+        "companyKey": "adalatai",
+        "slug": "adalat-ai",
+        "batch": "Fall 2026",
+        "countryCodes": [
+          "IN"
+        ],
+        "industry": "Government",
+        "isHiring": true,
+        "locations": "Bengaluru, KA, India; Remote",
+        "name": "Adalat AI",
+        "oneLiner": "AI OS transforming courts, accelerating justice",
+        "stage": "Early",
+        "status": "Active",
+        "tags": [
+          "GovTech",
+          "Nonprofit",
+          "Legal",
+          "NLP",
+          "AI"
+        ],
+        "teamSize": 80,
+        "website": "https://adalat.ai/",
+        "ycUrl": "https://www.ycombinator.com/companies/adalat-ai",
+        "hasJobBoard": false
+      }
+    ],
+    "totalCompanies": 50,
+    "totalPages": 3,
+    "currentPage": 1
+  }
+}
+```
+
+The company page is `/api/public/explore/companies/{companyKey}`.
+
+## GET /api/public/explore/funded-startups
+
+Funding rounds an admin entered, newest first, 20 per page: `?country=IN`, `?page=2`. The
+collection starts empty; this example is a test entry.
+
+```json
+{
+  "data": {
+    "startups": [
+      {
+        "_id": "6b3542c7fc13476bbb1d85d8",
+        "companyName": "Example Labs",
+        "companyKey": "examplelabs",
+        "website": null,
+        "countryCodes": ["IN"],
+        "roundType": "seed",
+        "amount": 2500000,
+        "currency": "USD",
+        "announcedAt": "2026-11-03T00:00:00.000Z",
+        "sourceUrl": "https://example.com/blog/seed",
+        "sourceName": "Example Labs blog",
+        "createdAt": "2026-12-30T17:43:35.858Z",
+        "updatedAt": "2026-12-30T17:43:35.858Z"
+      }
+    ],
+    "totalStartups": 1,
+    "totalPages": 1,
+    "currentPage": 1
+  }
+}
+```
+
+## /api/admin/funded-startups
+
+Admin session required. Every change is written to the audit log. The list is the public one.
+
+| Route | Does |
+|---|---|
+| `POST /` | add a round (201), answers `{ "data": { "startup": { … } } }` |
+| `PATCH /:id` | change the fields sent |
+| `DELETE /:id` | remove it, answers `{ "data": { "deleted": true } }` |
+
+Required: `companyName`, `roundType` (`pre-seed`, `seed`, `series-a`, `series-b`, `series-c`,
+`series-d-or-later`, `grant`, `debt`, `other`), `amount`, `currency`, `announcedAt`, `sourceUrl`,
+`sourceName`. Optional: `website`, `countryCodes`. Bad input is the same 400 as for opportunities.
+Links to Crunchbase, PitchBook, Tracxn, CB Insights and Dealroom are refused, because their data
+may not be reused commercially. An unknown id is a 404 with the code `FUNDED_STARTUP_NOT_FOUND`.
+
+## GET /api/public/explore/salaries
+
+Yearly pay by role and country, only from postings that state their pay. Filters: `?country=US`,
+`?role=Backend` (the feed's `roleCategory`), `?entryLevel=yes`. Cached for an hour.
+
+```json
+{
+  "data": {
+    "salaries": [
+      {
+        "roleCategory": "DevOps/SRE",
+        "countryCode": "US",
+        "countryName": "United States",
+        "currency": "USD",
+        "typicalMinimum": 189150,
+        "typicalMaximum": 305000,
+        "median": 253750,
+        "lowerQuarter": 210000,
+        "upperQuarter": 283500,
+        "sampleSize": 30,
+        "companyCount": 5
+      }
+    ],
+    "minimumSampleSize": 5
+  }
+}
+```
+
+`typicalMinimum` and `typicalMaximum` are the medians of what postings state as their lowest and
+highest pay. `median`, `lowerQuarter` and `upperQuarter` are taken over the middle of each range.
+Groups with fewer than five postings are left out. Always show `sampleSize`. Hourly and monthly
+pay is converted to a full year, so an internship's figure is a rate, not what the intern earns.

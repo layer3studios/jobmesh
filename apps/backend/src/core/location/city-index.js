@@ -43,6 +43,7 @@ function buildIndex() {
   const cities = new Map(); // key → cities with that name, anywhere
   const regions = new Map(); // key → "US|Texas" entries
   const stateCodes = new Map(); // "TX" → ["US|Texas"]
+  const countrySums = new Map(); // "US" → coordinates summed by population
   for (const line of readFileSync(DATA_FILE, 'utf8').split('\n')) {
     if (!line) continue;
     const [listedName, asciiName, countryCode, regionCode, region, latitude, longitude, population] = line.split('\t');
@@ -51,6 +52,11 @@ function buildIndex() {
       latitude: Number(latitude), longitude: Number(longitude), population: Number(population),
     };
     addTo(cities, toPlaceKey(listedName), city);
+    const sums = countrySums.get(countryCode) ?? { latitude: 0, longitude: 0, population: 0 };
+    sums.latitude += city.latitude * city.population;
+    sums.longitude += city.longitude * city.population;
+    sums.population += city.population;
+    countrySums.set(countryCode, sums);
     if (asciiName) addTo(cities, toPlaceKey(asciiName), city);
     if (region) addTo(regions, toPlaceKey(region), `${countryCode}|${region}`);
     if (countryCode === 'US' && region) addTo(stateCodes, regionCode, `US|${region}`);
@@ -76,10 +82,18 @@ function buildIndex() {
       cities.set(key, [city, ...(cities.get(key) ?? []).filter((other) => other.countryCode !== 'IN')]);
     }
   }
-  return { cities, regions, stateCodes };
+  return { cities, regions, stateCodes, countrySums };
 }
 
 const getIndex = () => { index ??= buildIndex(); return index; };
+
+/** Where a country's people live on average: a good place for its marker. Nulls when it has no listed city. */
+export function getCountryCentre(countryCode) {
+  const sums = getIndex().countrySums.get(countryCode);
+  if (!sums?.population) return { latitude: null, longitude: null };
+  const toCoordinate = (sum) => Number((sum / sums.population).toFixed(4));
+  return { latitude: toCoordinate(sums.latitude), longitude: toCoordinate(sums.longitude) };
+}
 
 /** Every city with this name, in any country. */
 export const findCities = (name) => getIndex().cities.get(toPlaceKey(name)) ?? [];

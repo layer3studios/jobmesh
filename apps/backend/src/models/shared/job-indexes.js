@@ -76,6 +76,7 @@ export async function ensureJobIndexes() {
   await safeCreateIndex(jobs, { Status: 1, PostedDate: -1 });
   for (const keys of FEED_INDEX_KEYS) await safeCreateIndex(jobs, keys);
   await safeCreateIndex(jobs, { Status: 1, Company: 1 });
+  await safeCreateIndex(jobs, { Status: 1, companyKey: 1, listedAt: -1 }); // company pages
   await safeCreateIndex(jobs, { Status: 1, 'autoTags.roleCategory': 1 });
   await safeCreateIndex(jobs, { Status: 1, 'autoTags.experienceBand': 1 });
   await safeCreateIndex(jobs, { Status: 1, 'autoTags.techStack': 1 });

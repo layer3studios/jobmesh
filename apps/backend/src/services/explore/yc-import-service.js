@@ -10,7 +10,8 @@ import { requestBoard } from '../../core/board-request-helpers.js';
 import { resolveLocation } from '../../core/location/resolve-location.js';
 import { saveYcCompanies, markUnlistedYcCompanies } from '../../models/explore/yc-company-model.js';
 import { sleep } from '../../utils.js';
-import { indexBoards, matchBoards, toCompanyKey } from './yc-board-matcher.js';
+import { toCompanyKey } from '../../core/company-key-helpers.js';
+import { indexBoards, matchBoards } from './yc-board-matcher.js';
 
 const LIST_URL = 'https://yc-oss.github.io/api/meta.json';
 const BATCH_URL_PREFIX = 'https://yc-oss.github.io/api/batches/';
