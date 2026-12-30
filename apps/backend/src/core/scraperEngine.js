@@ -16,6 +16,7 @@ export async function scrapeSite(siteConfig, existingIDsMap) {
   const seenInRun = new Set();
   const savedInRun = new Set();
   const newJobs = [];
+  const processConcurrency = siteConfig.processConcurrency || PROCESS_CONCURRENCY;
 
   const limit = siteConfig.limit || 20;
   let offset = 0;
@@ -63,8 +64,8 @@ export async function scrapeSite(siteConfig, existingIDsMap) {
       }
 
       const collected = [];
-      for (let i = 0; i < jobs.length; i += PROCESS_CONCURRENCY) {
-        const chunk = jobs.slice(i, i + PROCESS_CONCURRENCY);
+      for (let i = 0; i < jobs.length; i += processConcurrency) {
+        const chunk = jobs.slice(i, i + processConcurrency);
         const processed = await Promise.all(
           chunk.map(raw => processJob(raw, siteConfig, existingIDs, sessionHeaders, seenInRun)),
         );

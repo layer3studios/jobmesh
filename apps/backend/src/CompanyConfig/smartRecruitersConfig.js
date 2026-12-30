@@ -1,29 +1,10 @@
-import fetch from 'node-fetch';
 import { companyIdentifiers } from './smartrecruiters-companies.js';
 import { smartRecruitersExtractors } from './smartrecruiters-extractors.js';
-import { StripHtml, SanitizeHtml } from '../utils.js';
-import { isIndiaString, normalizeEmploymentType } from '../core/Locationprefilters.js';
-import { normalizeArray } from '../core/jobExtractor.js';
+import { StripHtml, sleep } from '../utils.js';
+import { requestBoard, assertJobList } from '../core/board-request-helpers.js';
+import { createCompanyPages } from '../core/company-page-helpers.js';
 
-// ─── SmartRecruiters experienceLevel → JobMesh taxonomy ───────────────────
-const EXPERIENCE_MAP = {
-    'internship':       'Entry Level',
-    'entry level':      'Entry Level',
-    'associate':        'Entry Level',
-    'mid-senior level': 'Mid Level',
-    'director':         'Leadership',
-    'executive':        'Leadership',
-    'not applicable':   'N/A',
-};
-
-// ─── SmartRecruiters typeOfEmployment → JobMesh taxonomy ──────────────────
-const EMPLOYMENT_MAP = {
-    'full-time':  'Full-time',
-    'part-time':  'Part-time',
-    'intern':     'Internship',
-    'contract':   'Contract',
-    'temporary':  'Contract',
-};
+const BASE_URL = 'https://api.smartrecruiters.com/v1/companies';
 
 // ─── Description assembly ────────────────────────────────────────────────
 // SmartRecruiters splits descriptions into 4 named sections:
@@ -46,142 +27,69 @@ function assembleDescription(sections, asHtml) {
     return parts.join(asHtml ? '\n' : '\n\n');
 }
 
+// country=in filters to India at the API level; language=en gates out non-English
+// postings before they reach the pipeline.
+const LIST_FILTERS = { country: 'in', language: 'en' };
+const LIST_PAGE_SIZE = 100; // the API's own maximum
+const MAXIMUM_LIST_PAGES = 30; // safety cap: 3,000 jobs per company
+const REQUEST_DELAY_MILLISECONDS = 250;
+const REQUEST_OPTIONS = { headers: { 'Accept': 'application/json' } };
+
+const postingsUrl = (companyId) => `${BASE_URL}/${encodeURIComponent(companyId)}/postings`;
+
+/** One company's listed jobs, or null when it is not on SmartRecruiters. */
+async function readSmartRecruitersBoard(companyId) {
+    const jobs = [];
+    let readError = null;
+    for (let pageIndex = 0; pageIndex < MAXIMUM_LIST_PAGES; pageIndex += 1) {
+        if (pageIndex > 0) await sleep(REQUEST_DELAY_MILLISECONDS);
+        try {
+            const parameters = new URLSearchParams({
+                limit: LIST_PAGE_SIZE, offset: pageIndex * LIST_PAGE_SIZE, ...LIST_FILTERS,
+            });
+            const listPage = await requestBoard(`${postingsUrl(companyId)}?${parameters}`, REQUEST_OPTIONS);
+            if (!listPage && pageIndex === 0) return null;
+            const listedJobs = assertJobList(listPage?.content, 'content');
+            jobs.push(...listedJobs.map((job) => ({ ...job, _companyId: companyId })));
+            if (listedJobs.length < LIST_PAGE_SIZE) return jobs;
+        } catch (error) {
+            if (pageIndex === 0) throw error;
+            readError = error.message; // keep what was listed before the board broke off
+            break;
+        }
+    }
+    return { jobs, readError: readError ?? `stopped after ${MAXIMUM_LIST_PAGES} pages` };
+}
+
 export const smartRecruitersConfig = {
     siteName: "SmartRecruiters Jobs",
-    baseUrl: "https://api.smartrecruiters.com/v1/companies",
-
-    // ─── Server-side filters ──────────────────────────────────────────────
-    // country=in filters to India at the API level
-    filterCountry: 'in',
-
-    // language=en gates out non-English postings before they hit our pipeline.
-    // Set to null to catch bilingual jobs the company mis-tagged.
-    filterLanguageEn: true,
-
-    // Per-page size (SmartRecruiters caps at 100)
-    pageSize: 100,
-
-    // Polite delay between requests (ms)
-    requestDelayMs: 250,
-
+    baseUrl: BASE_URL,
     companyIdentifiers,
 
-    // Internal state
-    _allJobsQueue: [],
-    _initialized: false,
+    ...createCompanyPages({
+        companies: companyIdentifiers,
+        readCompany: readSmartRecruitersBoard,
+        delayMilliseconds: REQUEST_DELAY_MILLISECONDS,
+    }),
 
-    // ─── Initialize: fetch all companies upfront ─────────────────────────
-    async initialize() {
-        if (this._initialized) return;
+    // The list has no description or apply link. getDetails fetches both, and the
+    // processor only calls it for new jobs that passed the title filters. One at a
+    // time, so the pause below really is the gap between two requests.
+    needsDescriptionScraping: true,
+    processConcurrency: 1,
 
-        console.log(`[SmartRecruiters] Fetching jobs from ${this.companyIdentifiers.length} companies...`);
-
-        let totalListed = 0;
-        let totalEnriched = 0;
-        let failedCompanies = 0;
-
-        for (const companyId of this.companyIdentifiers) {
-            try {
-                // Step 1: paginate through list endpoint
-                const listedJobs = await this.fetchAllListedJobs(companyId);
-                totalListed += listedJobs.length;
-
-                if (listedJobs.length === 0) {
-                    continue;
-                }
-
-                // Step 2: enrich each with detail (description + apply URL)
-                const enriched = await this.enrichJobsWithDetails(companyId, listedJobs);
-                totalEnriched += enriched.length;
-                this._allJobsQueue.push(...enriched);
-
-                console.log(`[SmartRecruiters] ✅ ${companyId}: ${enriched.length}/${listedJobs.length} jobs enriched`);
-
-            } catch (error) {
-                failedCompanies++;
-                console.error(`[SmartRecruiters] ❌ ${companyId}: ${error.message}`);
-            }
-        }
-
-        console.log(`[SmartRecruiters] 📊 Summary: ${totalEnriched} jobs enriched (${totalListed} listed, ${failedCompanies} companies failed)`);
-        console.log(`[SmartRecruiters] 💼 Total in queue: ${this._allJobsQueue.length}`);
-        this._initialized = true;
+    /** Throws when the posting could not be read, so the job is retried next run. */
+    async getDetails(listedJob) {
+        await sleep(REQUEST_DELAY_MILLISECONDS);
+        const posting = await requestBoard(`${postingsUrl(listedJob._companyId)}/${listedJob.id}`, REQUEST_OPTIONS);
+        if (!posting) return null;
+        return {
+            Description: assembleDescription(posting.jobAd?.sections, false),
+            ApplicationURL: posting.postingUrl || posting.applyUrl
+                || `https://jobs.smartrecruiters.com/${listedJob._companyId}/${listedJob.id}`,
+            PostedDate: listedJob.releasedDate || posting.releasedDate || null,
+        };
     },
-
-    // ─── Helper: paginate through all listed jobs for a company ──────────
-    async fetchAllListedJobs(companyId) {
-        const all = [];
-        let offset = 0;
-        const maxPages = 30; // safety cap: 100 x 30 = 3000 jobs max per company
-
-        for (let page = 0; page < maxPages; page++) {
-            const params = new URLSearchParams({
-                limit: String(this.pageSize),
-                offset: String(offset),
-            });
-            if (this.filterCountry) params.set('country', this.filterCountry);
-            if (this.filterLanguageEn) params.set('language', 'en');
-
-            const url = `${this.baseUrl}/${encodeURIComponent(companyId)}/postings?${params}`;
-            const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
-
-            if (response.status === 404) {
-                // Company slug invalid or no longer on SmartRecruiters
-                break;
-            }
-
-            if (!response.ok) {
-                throw new Error(`list HTTP ${response.status}`);
-            }
-            const data = await response.json();
-            const batch = data.content || [];
-            all.push(...batch);
-
-            if (batch.length < this.pageSize) break;
-            offset += this.pageSize;
-            await this.sleep(this.requestDelayMs);
-        }
-        return all;
-    },
-
-    // ─── Helper: enrich list jobs with detail data ───────────────────────
-    async enrichJobsWithDetails(companyId, listedJobs) {
-        const enriched = [];
-        for (const listJob of listedJobs) {
-            try {
-                const url = `${this.baseUrl}/${encodeURIComponent(companyId)}/postings/${listJob.id}`;
-                const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
-                if (!response.ok) {
-                    console.warn(`[SmartRecruiters] ⚠️  Detail fetch failed for ${companyId}/${listJob.id}: HTTP ${response.status}`);
-                    continue;
-                }
-                const detail = await response.json();
-                enriched.push({
-                    ...listJob,
-                    _detail: detail,
-                    _companyId: companyId,
-                });
-                await this.sleep(this.requestDelayMs);
-            } catch (error) {
-                console.warn(`[SmartRecruiters] ⚠️  Detail fetch error for ${companyId}/${listJob.id}: ${error.message}`);
-            }
-        }
-        return enriched;
-    },
-
-    sleep(ms) {
-        return new Promise(resolve => setTimeout(resolve, ms));
-    },
-
-    // ─── Required by scraperEngine ────────────────────────────────────────
-    async fetchPage(offset, limit) {
-        if (!this._initialized) await this.initialize();
-        const jobs = this._allJobsQueue.slice(offset, offset + limit);
-        return { jobs, total: this._allJobsQueue.length };
-    },
-
-    getJobs(data) { return data.jobs || []; },
-    getTotal(data) { return data.total || 0; },
 
     // Field readers live in smartrecruiters-extractors.js; spread here so the exported
     // config keeps the exact shape scraperEngine already reads.
