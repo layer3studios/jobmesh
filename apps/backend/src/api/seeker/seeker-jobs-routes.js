@@ -11,6 +11,7 @@ import { getSimilarJobs, getMarketPulse } from '../../Db/analytics/index.js';
 import { asyncHandler } from '../../middleware/async-handler-middleware.js';
 import { requireAdmin } from '../../middleware/require-admin-middleware.js';
 import { HttpError } from '../../middleware/error-handler-middleware.js';
+import { readJobFilters, readJobSort } from './seeker-jobs-query-helpers.js';
 import { cleanJobDescription } from '../../core/cleanJobDescription/index.js';
 
 export const jobsApiRouter = Router();
@@ -21,41 +22,18 @@ jobsApiRouter.get('/public-bait', asyncHandler(async (_req, res) => {
   res.json(await getPublicBaitJobs());
 }));
 
-const csv = (v) => typeof v === 'string'
-  ? v.split(',').map(t => t.trim()).filter(Boolean)
-  : [];
-
-const lpa = (v) => {
-  const n = parseFloat(v);
-  return Number.isFinite(n) && n > 0 ? n : null;
-};
-
 // The feed is public and fully keyed by its query string — let the CDN /
 // browser absorb repeat hits while filters are being toggled.
 const FEED_CACHE_HEADER = 'public, max-age=60, s-maxage=120, stale-while-revalidate=600';
 
 jobsApiRouter.get('/', asyncHandler(async (req, res) => {
-  const page = parseInt(req.query.page, 10) || 1;
-  // getJobsPaginated clamps again; this keeps the route's own contract honest.
-  const limit = clampFeedLimit(parseInt(req.query.limit, 10) || 50);
-  const company = req.query.company?.trim() || null;
-  const workplace = req.query.workplace?.trim()?.toLowerCase()
-    || (req.query.remote === 'true' ? 'remote' : null);
-  const entryLevel = req.query.entryLevel === 'true' ? true : null;
-  const roleCategory = req.query.roleCategory?.trim() || null;
-  const experienceBand = req.query.experienceBand?.trim() || null;
-  const techStack = csv(req.query.techStack);
-  const dateFilter = req.query.date?.trim() || null;
-  const searchFilter = req.query.search?.trim() || null;
-  const locations = csv(req.query.locations).slice(0, 5);
-  const salaryMin = lpa(req.query.salaryMin);
-  const salaryMax = lpa(req.query.salaryMax);
-
-  const data = await getJobsPaginated(
-    page, limit, company, workplace, entryLevel,
-    roleCategory, experienceBand, techStack, dateFilter, searchFilter,
-    locations, salaryMin, salaryMax,
-  );
+  const data = await getJobsPaginated({
+    page: parseInt(req.query.page, 10) || 1,
+    // getJobsPaginated clamps again; this keeps the route's own contract honest.
+    limit: clampFeedLimit(parseInt(req.query.limit, 10) || 50),
+    sort: readJobSort(req.query),
+    filters: readJobFilters(req.query),
+  });
   res.set('Cache-Control', FEED_CACHE_HEADER);
   res.json(data);
 }));

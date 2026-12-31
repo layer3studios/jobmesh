@@ -19,6 +19,8 @@ const STALE_AFTER_DAYS = 7;
 const MILLISECONDS_PER_DAY = 86_400_000;
 
 export const NOT_SEEN_REASON = 'not seen in crawl';
+/** Being listed on its board does not re-open one of these. */
+export const NOT_ENGLISH_REASON = 'not in English';
 export const STALE_REASON = 'stale — no refresh in 7 days';
 
 /** A test for "this saved job belongs to a board that was not fully read". */
@@ -92,11 +94,14 @@ export async function expireUnseenJobs(siteName, seenJobIds, unreadBoards = []) 
  * @param {string} siteName
  * @param {object} [crawl]
  * @param {Array} [crawl.unreadBoards] boards this run could not fully read
+ * @param {Array} [crawl.refusedBoards] boards that keep refusing us; their jobs are never
+ *   closed here, however long it lasts, because a refusal says nothing about the job
  * @param {boolean} [crawl.isCutShort] the run broke off, so any board may be unread
  */
-export async function expireStaleJobs(siteName, { unreadBoards = [], isCutShort = false } = {}) {
+export async function expireStaleJobs(siteName, { unreadBoards = [], refusedBoards = [], isCutShort = false } = {}) {
   const staleBefore = new Date(Date.now() - STALE_AFTER_DAYS * MILLISECONDS_PER_DAY);
   const isOnUnreadBoard = createUnreadBoardCheck(unreadBoards);
+  const isOnRefusedBoard = createUnreadBoardCheck(refusedBoards);
   const closedCount = await closeJobs(
     {
       sourceSite: siteName,
@@ -106,7 +111,8 @@ export async function expireStaleJobs(siteName, { unreadBoards = [], isCutShort 
         { lastSeenAt: null, updatedAt: { $lt: staleBefore } },
       ],
     },
-    (savedJob) => Boolean(savedJob.lastSeenAt) || !(isCutShort || isOnUnreadBoard(savedJob)),
+    (savedJob) => !isOnRefusedBoard(savedJob)
+      && (Boolean(savedJob.lastSeenAt) || !(isCutShort || isOnUnreadBoard(savedJob))),
     STALE_REASON,
   );
   if (closedCount > 0) console.log(`[${siteName}] Expired ${closedCount} jobs not seen in ${STALE_AFTER_DAYS} days.`);

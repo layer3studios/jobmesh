@@ -1,9 +1,10 @@
 // FILE: src/core/processor/mappers/greenhouse.js
-// NOTE on PostedDate: the public Greenhouse boards API only exposes `updated_at`,
-// which gets bumped every time the company edits the listing (description tweak,
-// location change, etc.). Using it as PostedDate makes old jobs appear "Today".
-// We deliberately set PostedDate to null and let the frontend fall back to
-// our own createdAt (first time we saw the job) for display.
+// NOTE on PostedDate: `updated_at` is bumped by every edit and made old jobs look new.
+// `first_published` is the real date, and is the only one read.
+
+import { validatePostedDate } from '../filters.js';
+import { readGreenhouseLocations } from '../../../CompanyConfig/greenhouseConfig.js';
+import { normalizePayPeriod, toSalary } from './mapper-helpers.js';
 
 export function mapGreenhouseJob(raw, companyName, sourceSite) {
   let salaryInfo = null;
@@ -16,15 +17,18 @@ export function mapGreenhouseJob(raw, companyName, sourceSite) {
 
   const depts = Array.isArray(raw.departments) ? raw.departments : [];
   const offices = Array.isArray(raw.offices) ? raw.offices : [];
-  const locName = (raw.location?.name || '').toLowerCase();
+  const locations = readGreenhouseLocations(raw);
 
+  // Greenhouse has no work-mode field. "Pune" alone does not say on-site, so only a
+  // place that says remote or hybrid sets one here.
+  const locationText = (raw.location?.name || '').toLowerCase();
   let workplaceType = null;
-  let isRemote = null;
-  if (locName.includes('remote')) { workplaceType = 'remote'; isRemote = true; }
-  else if (locName.includes('hybrid')) { workplaceType = 'hybrid'; isRemote = false; }
-  else if (locName) { workplaceType = 'on-site'; isRemote = false; }
+  if (locationText.includes('hybrid')) workplaceType = 'hybrid';
+  else if (locationText.includes('remote')) workplaceType = 'remote';
 
-  const allLocs = offices.map(o => o.name).filter(Boolean);
+  const salaryRanges = (raw.pay_input_ranges ?? []).map((range) => ({
+    min: range.min_cents / 100, max: range.max_cents / 100, currency: range.currency_type, period: normalizePayPeriod(range.title),
+  }));
   const descPlain = raw.content
     ? raw.content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
     : null;
@@ -35,24 +39,22 @@ export function mapGreenhouseJob(raw, companyName, sourceSite) {
     Company: companyName,
     ApplicationURL: raw.absolute_url || null,
     DirectApplyURL: null,
-    Location: raw.location?.name || null,
-    AllLocations: allLocs,
+    Location: raw.location?.name || locations[0] || null,
+    AllLocations: locations,
     Department: depts[0]?.name || null,
     Team: null,
     Office: offices[0]?.name || null,
     ContractType: null,
     WorkplaceType: workplaceType,
-    IsRemote: isRemote,
+    IsRemote: workplaceType ? workplaceType === 'remote' : null,
     Tags: [],
     Description: raw.content || null,
     DescriptionPlain: descPlain,
     AdditionalInfo: null,
-    SalaryMin: null,
-    SalaryMax: null,
-    SalaryCurrency: null,
-    SalaryInterval: null,
+    ...toSalary(salaryRanges),
     SalaryInfo: salaryInfo,
-    PostedDate: null,
+    PostedDate: validatePostedDate(raw.first_published, `Greenhouse/${raw.id}`),
+    sourceLanguage: raw.language || null,
     sourceSite,
     ATSPlatform: 'greenhouse',
     Status: 'active',

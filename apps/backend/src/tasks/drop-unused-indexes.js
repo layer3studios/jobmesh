@@ -46,6 +46,11 @@ export const INDEXES_TO_DROP = [
     supersededBy: 'nothing — never filtered on' },
   { collection: 'jobs', key: { scrapedAt: 1 },
     supersededBy: 'nothing — only ever a secondary sort key' },
+  // The feed no longer shuffles, and filters on stored facts (FEED_INDEX_KEYS).
+  { collection: 'jobs', key: { Status: 1, shuffleKey: 1, _id: 1 }, supersededBy: '{ Status, listedAt, _id }' },
+  { collection: 'jobs', key: { Status: 1, WorkplaceType: 1 }, supersededBy: '{ Status, workMode, listedAt, _id }' },
+  { collection: 'jobs', key: { Status: 1, SalaryMin: 1, SalaryMax: 1 },
+    supersededBy: '{ Status, payCurrency, payYearlyMaximum }' },
   { collection: 'recommendation_cache', key: { companyId: 1 },
     supersededBy: 'recommendation_cache_posting_seeker / _posting_rank' },
   { collection: 'assignment_reviews', key: { companyId: 1 },

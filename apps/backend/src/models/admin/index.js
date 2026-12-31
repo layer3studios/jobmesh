@@ -3,4 +3,6 @@
 export * from './admin-user-model.js';
 export * from './admin-team-helpers.js';
 export * from './scrape-run-model.js';
+export * from './refused-board-model.js';
+export * from './skipped-job-model.js';
 export * from './validator-run-model.js';

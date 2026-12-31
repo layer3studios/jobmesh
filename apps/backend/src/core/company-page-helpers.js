@@ -24,20 +24,34 @@ const resolveDelay = (delay) => (typeof delay === 'function' ? delay() : delay);
  * @param {number|(() => number)} [options.delayMilliseconds] pause between companies
  */
 export function createCompanyPages({ companies, readCompany, describeBoard, delayMilliseconds = 0 }) {
+  // This run's order. Null means the order of the list itself.
+  let orderedCompanies = null;
+  const getCompanies = () => orderedCompanies ?? companies;
+
   return {
     limit: 1,
     ignoreLengthCheck: true, // a company with no jobs must not end the run
     getTotal: () => companies.length,
 
+    /** Put these boards first in the coming run. Called once, before page 0. */
+    prioritizeBoards(boardNames) {
+      const isFirst = (company) => boardNames.includes(describeBoard(company).name);
+      orderedCompanies = boardNames.length === 0 ? null
+        : [...companies.filter(isFirst), ...companies.filter((company) => !isFirst(company))];
+    },
+
     async fetchPage(companyIndex) {
       if (companyIndex >= companies.length) return { jobs: [], readError: null };
       if (companyIndex > 0) await sleep(resolveDelay(delayMilliseconds));
-      const board = await readCompany(companies[companyIndex]);
+      const board = await readCompany(getCompanies()[companyIndex]);
       if (Array.isArray(board) || !board) return { jobs: board ?? [], readError: null };
       return { jobs: board.jobs, readError: board.readError };
     },
 
+    /** Every board of this source, described. */
+    listBoards: () => companies.map(describeBoard),
+
     getJobs: (page) => page.jobs,
-    describeBoard: (companyIndex) => describeBoard(companies[companyIndex]),
+    describeBoard: (companyIndex) => describeBoard(getCompanies()[companyIndex]),
   };
 }

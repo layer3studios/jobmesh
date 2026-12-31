@@ -8,6 +8,7 @@
 import { col } from '../../Db/connection.js';
 import { cleanJobDescription } from '../../core/cleanJobDescription/index.js';
 import { generateJobTags, getPlainTextForTagging } from '../../core/jobTags/index.js';
+import { readJobFacts } from '../../core/jobFacts/index.js';
 
 /** Authoritative shape of a job document. Drives field defaults + casting. */
 export const jobSchemaDefinition = {
@@ -48,6 +49,9 @@ export const jobSchemaDefinition = {
   Office: { type: String, default: null },
   ATSPlatform: { type: String, default: null },
   isEntryLevel: { type: Boolean, default: null },
+  // What the source says about these, kept so the facts can be read again later.
+  sourceSeniority: { type: String, default: null },
+  sourceLanguage: { type: String, default: null },
 
   // Auto-generated tags
   autoTags: {
@@ -118,7 +122,8 @@ function buildPayload(data = {}, siteName) {
     payload.autoTags = tags;
     payload.isEntryLevel = tags.isEntryLevel;
   }
-  return payload;
+  // Country, city, work mode, who can apply, visa, entry-level, type and pay (core/jobFacts).
+  return { ...payload, ...readJobFacts(payload) };
 }
 
 /** Create a normalised job object ready for persistence. */

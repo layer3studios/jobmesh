@@ -14,6 +14,8 @@ import { initGemma } from './gemma/index.js';
 
 import { runScraper } from './tasks/runScraper.js';
 import { runValidator } from './tasks/runValidator.js';
+import { importYcCompanies } from './services/explore/yc-import-service.js';
+import { collectHiringEmails } from './services/explore/hiring-email-collector.js';
 import { scheduleCleanupTasks } from './tasks/cleanup-schedule.js';
 
 import employerTeamRouter, { acceptRouter as employerInviteAcceptRouter } from './api/employer/employer-team-routes.js';
@@ -107,6 +109,16 @@ const server = app.listen(PORT, async () => {
         }
         console.log('[cron] daily liveness sweep');
         runValidator({ source: 'cron' });
+      });
+      // YC companies at 05:00, before the scrape. Paused by the same admin switch.
+      cron.schedule('0 5 * * *', async () => {
+        if (!(await isFeatureEnabled('scraperCronEnabled'))) return;
+        await importYcCompanies().catch((error) => console.error('[cron] YC import failed:', error.message));
+      });
+      // Published hiring addresses at 11:00, after the scrape and the liveness sweep.
+      cron.schedule('0 11 * * *', async () => {
+        if (!(await isFeatureEnabled('scraperCronEnabled'))) return;
+        await collectHiringEmails().catch((error) => console.error('[cron] hiring emails failed:', error.message));
       });
       console.log('[cron] scheduled');
     } else {

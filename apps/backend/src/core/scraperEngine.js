@@ -8,7 +8,9 @@
 import { initializeSession, fetchJobsPage } from './network.js';
 import { shouldContinuePaging } from './pagination.js';
 import { processJob } from './processor/index.js';
-import { saveJobs, recordJobSightings } from '../Db/jobs/index.js';
+import { findRefusedBoards, updateRefusedBoards } from '../models/admin/refused-board-model.js';
+import { findSkippedJobIds, rememberSkippedJobs } from '../models/admin/skipped-job-model.js';
+import { saveJobs, recordJobSightings, fillMissingPostedDates } from '../Db/jobs/index.js';
 import { sleep } from '../utils.js';
 
 const PROCESS_CONCURRENCY = 10;
@@ -24,13 +26,13 @@ function describeUnreadBoard(siteConfig, offset, reason) {
 
 /** Map and filter one page. A job that cannot be processed fails alone. */
 async function processPage(jobs, siteConfig, existingIDs, sessionHeaders) {
-  const seenOnPage = new Set();
+  const pageRecord = { postedDates: new Map(), skippedJobIds: [] };
   const processConcurrency = siteConfig.processConcurrency || PROCESS_CONCURRENCY;
   const newJobs = new Map();
   let processingError = null;
   for (let start = 0; start < jobs.length; start += processConcurrency) {
     const processed = await Promise.all(jobs.slice(start, start + processConcurrency).map(
-      (rawJob) => processJob(rawJob, siteConfig, existingIDs, sessionHeaders, seenOnPage).catch((error) => {
+      (rawJob) => processJob(rawJob, siteConfig, existingIDs, sessionHeaders, pageRecord).catch((error) => {
         processingError = `job could not be processed: ${error.message}`;
         return null;
       }),
@@ -39,7 +41,7 @@ async function processPage(jobs, siteConfig, existingIDs, sessionHeaders) {
       if (job?.JobID && !newJobs.has(job.JobID)) newJobs.set(job.JobID, job);
     }
   }
-  return { newJobs: [...newJobs.values()], seenOnPage, processingError };
+  return { newJobs: [...newJobs.values()], pageRecord, processingError };
 }
 
 /**
@@ -65,6 +67,10 @@ export async function scrapeSite(siteConfig, existingIDsMap, { shouldCollectNewJ
 
   try {
     const sessionHeaders = await initializeSession(siteConfig);
+    for (const jobId of await findSkippedJobIds(siteName)) existingIDs.add(jobId);
+    // Boards that refused us last time are read first, before we have used up any goodwill.
+    const refusedLastRun = siteConfig.prioritizeBoards ? await findRefusedBoards(siteName) : [];
+    siteConfig.prioritizeBoards?.(refusedLastRun.map((board) => board.name));
 
     while (hasMore) {
       let page = null;
@@ -80,7 +86,7 @@ export async function scrapeSite(siteConfig, existingIDsMap, { shouldCollectNewJ
       if (offset === 0 && page && siteConfig.getTotal) totalJobs = siteConfig.getTotal(page);
 
       if (jobs.length > 0) {
-        const { newJobs, seenOnPage, processingError } = await processPage(
+        const { newJobs, pageRecord, processingError } = await processPage(
           jobs, siteConfig, existingIDs, sessionHeaders,
         );
         readError ??= processingError;
@@ -91,8 +97,11 @@ export async function scrapeSite(siteConfig, existingIDsMap, { shouldCollectNewJ
           if (shouldCollectNewJobs) run.newJobs.push(...newJobs.map(({ JobID }) => ({ JobID })));
           newJobs.forEach((job) => existingIDs.add(job.JobID));
         }
-        await recordJobSightings(siteName, [...seenOnPage]);
-        seenOnPage.forEach((jobId) => run.seenJobIds.add(jobId));
+        const listedJobIds = [...pageRecord.postedDates.keys()];
+        await recordJobSightings(siteName, listedJobIds);
+        await fillMissingPostedDates(siteName, pageRecord.postedDates);
+        await rememberSkippedJobs(siteName, pageRecord.skippedJobIds);
+        listedJobIds.forEach((jobId) => run.seenJobIds.add(jobId));
         await sleep(INTER_PAGE_DELAY_MS);
       }
 
@@ -102,6 +111,7 @@ export async function scrapeSite(siteConfig, existingIDsMap, { shouldCollectNewJ
       hasMore = shouldContinuePaging(siteConfig, jobs, offset, limit, totalJobs);
       offset += limit;
     }
+    if (siteConfig.prioritizeBoards) await updateRefusedBoards(siteName, run.unreadBoards);
   } catch (error) {
     console.error(`[${siteName}] scrape error: ${error.message}`);
     return { ...run, scrapedSuccessfully: false, errorMessage: error.message };

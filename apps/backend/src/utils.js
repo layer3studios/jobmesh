@@ -58,8 +58,7 @@ export function SanitizeHtml(html) {
 
 // Roles to always reject — not relevant tech jobs.
 export const BANNED_ROLES = [
-  'working student', 'student assistant',
-  'apprentice', 'apprenticeship',
+  'student assistant',
   'store manager', 'shop manager',
   'sales assistant', 'cashier',
   'phd thesis', 'master thesis', 'bachelor thesis',
@@ -100,13 +99,17 @@ export const SENIOR_REJECT_KEYWORDS = [
 
 // Broad set of titles that map to tech roles. Used as the pre-filter at processor stage.
 export const TECH_ROLE_KEYWORDS = [
+  // Leads and architects. "Tech lead" names no other keyword, so it was dropped.
+  'tech lead', 'technical lead', 'technology lead',
+  'solution architect', 'solutions architect', 'technical architect', 'enterprise architect', 'ai architect',
+
   // Software Development
   'software', 'developer', 'development', 'sde', 'swe',
   'programmer', 'coder', 'coding',
   'fullstack', 'full stack', 'full-stack',
   'frontend', 'front end', 'front-end',
   'backend', 'back end', 'back-end',
-  'mern', 'mean', 'node', 'react', 'angular', 'vue',
+  'mern', 'mean', 'node', 'nodejs', 'vuejs', 'react', 'angular', 'vue',
   'java', 'python', 'javascript', 'typescript', 'golang', 'go ',
   'ruby', 'php', 'c++', 'c#', '.net', 'rust', 'kotlin', 'swift',
 
@@ -167,7 +170,7 @@ export const TECH_ROLE_KEYWORDS = [
 
   // Generic tech titles common in India
   'engineer', 'analyst',
-  'trainee', 'intern', 'fresher',
+  'trainee', 'intern', 'internship', 'fresher',
   'associate', 'junior', 'jr',
   'graduate engineer', 'get ', 'graduate trainee',
 ];

@@ -45,10 +45,23 @@ export function isSpamOrIrrelevant(title) {
   return BANNED_ROLES.some(role => lower.includes(role));
 }
 
+/**
+ * Keywords this short also turn up inside other words: "go " in "Chicago ", "rust" in
+ * "Trust", "sre" in "misrepresentation". They only count as whole words, with a plural or a number
+ * allowed after them ("APIs", "SDE2").
+ */
+const WHOLE_WORD_LENGTH = 4;
+const OTHER_WHOLE_WORDS = new Set(['intern']); // "International Sales" is not an internship
+const escapeForPattern = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const techRolePattern = new RegExp(TECH_ROLE_KEYWORDS.map((keyword) => {
+  const word = keyword.trim();
+  const pattern = escapeForPattern(word);
+  return word.length <= WHOLE_WORD_LENGTH || OTHER_WHOLE_WORDS.has(word) ? `(?<![a-z0-9])${pattern}s?(?![a-z])` : pattern;
+}).join('|'));
+
 /** Coarse tech-role gate. Used to drop non-tech listings before description fetch. */
 export function isTechRole(title) {
-  const lower = String(title || '').toLowerCase();
-  return TECH_ROLE_KEYWORDS.some(kw => lower.includes(kw));
+  return techRolePattern.test(String(title || '').toLowerCase());
 }
 
 /** Title-based experience-level inference. Tagging only; no rejection. */
