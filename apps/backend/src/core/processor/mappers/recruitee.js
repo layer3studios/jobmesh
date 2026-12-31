@@ -63,6 +63,7 @@ export function mapRecruiteeJob(raw, companyName, sourceSite) {
     SalaryInterval: normalizePayPeriod(raw.salary?.period),
     SalaryInfo: null,
     sourceSeniority: raw.experience_code || null,
+    sourceClosingDate: raw.close_at || null,
     PostedDate: postedDate,
     sourceSite,
     ATSPlatform: 'recruitee',

@@ -52,6 +52,7 @@ export const jobSchemaDefinition = {
   // What the source says about these, kept so the facts can be read again later.
   sourceSeniority: { type: String, default: null },
   sourceLanguage: { type: String, default: null },
+  sourceClosingDate: { type: String, default: null },
 
   // Auto-generated tags
   autoTags: {

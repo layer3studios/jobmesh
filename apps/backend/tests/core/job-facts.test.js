@@ -117,3 +117,24 @@ test('the sort date is never in the future', () => {
   assert.deepEqual(getListedDate({ PostedDate: '2027-01-10' }, now), now);
   assert.deepEqual(getListedDate({ createdAt: '2026-12-01' }, now), new Date('2026-12-01'));
 });
+
+test('closing date: a full date next to the words, or the source\'s own field', () => {
+  const closesOn = (sentence, fields) => factsOf(sentence, { PostedDate: '2026-12-01', ...fields }).closesAt?.toISOString().slice(0, 10) ?? null;
+  for (const [sentence, day] of Object.entries({
+    'Apply by 15 January 2027.': '2027-01-15',
+    'Application deadline: January 5th, 2027': '2027-01-05',
+    'Applications close on 2027-02-28.': '2027-02-28',
+    'The last date to apply is 1st of Feb 2027.': '2027-02-01',
+    'Applications will be accepted until March 3, 2027.': '2027-03-03',
+    'Applications will be accepted until at least January 10, 2027.': null, // the earliest day, not the day
+    'Apply by 01/02/2027.': null, // two different days
+    'Apply by 15 January.': null,
+    'Apply by 31 February 2027.': null,
+    'Application deadline: 15 January 2025': null, // from an earlier round
+    'You will help teams meet deadlines. The role starts on 15 January 2027.': null,
+    'Apply today to join a team that has been building payment software since the launch on 15 January 2027.': null,
+  })) assert.equal(closesOn(sentence), day, sentence);
+  assert.equal(closesOn('Apply by 15 January 2027.</p><p>Applications close on 20 January 2027.'), null, 'it names two days');
+  assert.equal(closesOn('Build.', { sourceClosingDate: '2027-01-05T23:45:00-05:00' }), '2027-01-05');
+  assert.equal(factsOf('Apply by 15 January 2027.', { PostedDate: '2026-12-01' }).closesAtQuote, 'Apply by 15 January 2027.');
+});

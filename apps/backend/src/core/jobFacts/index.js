@@ -11,12 +11,13 @@ import { readVisaSponsorship } from './visa-sponsorship.js';
 import { readEntryLevel } from './entry-level.js';
 import { readOpportunityType } from './opportunity-type.js';
 import { readPay } from './pay.js';
+import { readClosingDate } from './closing-date.js';
 
 /** Sorting order for "entry-level first". */
 export const ENTRY_LEVEL_RANKS = Object.freeze({ yes: 0, unknown: 1, no: 2 });
 
 /** Raise this when a rule changes, so the migration knows which jobs to read again. */
-export const FACTS_VERSION = 1;
+export const FACTS_VERSION = 2;
 
 /** The date the feed sorts on: the posted date, or the day we found the job. Never in the future. */
 export function getListedDate({ PostedDate, createdAt }, now = new Date()) {
@@ -40,6 +41,7 @@ export function readJobFacts(job) {
     entryLevelRank: ENTRY_LEVEL_RANKS[entry.entryLevel],
     opportunityType: readOpportunityType(job),
     ...readPay(job, sentences, location.countryCode),
+    ...readClosingDate(job, sentences),
     listedAt: getListedDate(job),
     factsVersion: FACTS_VERSION,
   };

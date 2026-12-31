@@ -45,6 +45,7 @@ export const FEED_PROJECTION = {
   entryLevel: 1, entryLevelQuote: 1, opportunityType: 1,
   payCurrency: 1, payPeriod: 1, payMinimum: 1, payMaximum: 1,
   payYearlyMinimum: 1, payYearlyMaximum: 1, payQuote: 1,
+  closesAt: 1, closesAtQuote: 1,
   // Client-side skill matching only — never rendered as prose.
   DescriptionPlain: 1,
 };

@@ -55,6 +55,7 @@ export function mapGreenhouseJob(raw, companyName, sourceSite) {
     SalaryInfo: salaryInfo,
     PostedDate: validatePostedDate(raw.first_published, `Greenhouse/${raw.id}`),
     sourceLanguage: raw.language || null,
+    sourceClosingDate: raw.application_deadline || null,
     sourceSite,
     ATSPlatform: 'greenhouse',
     Status: 'active',
