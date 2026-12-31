@@ -17,7 +17,7 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { RESEND_WEBHOOK_SECRET } from '../../env.js';
-import { recordEmailEvent } from '../../models/admin/email-event-model.js';
+import { handleResendEvent } from '../../services/email/email-feedback-service.js';
 
 /** Tolerance for svix-timestamp skew — an old signature must not be replayable. */
 const TIMESTAMP_TOLERANCE_SECONDS = 5 * 60;
@@ -74,7 +74,7 @@ export function verifySignature({ secret, svixId, svixTimestamp, svixSignature, 
 export function createResendWebhookRouter(deps = {}) {
   const {
     webhookSecret = RESEND_WEBHOOK_SECRET,
-    recordEvent = recordEmailEvent,
+    recordEvent = handleResendEvent,
   } = deps;
   const router = Router();
 
@@ -111,6 +111,7 @@ export function createResendWebhookRouter(deps = {}) {
         to: data.to ?? null,
         subject: data.subject ?? null,
         occurredAt: event?.created_at ?? data.created_at ?? null,
+        bounceType: data.bounce?.type ?? null,
       });
     } catch (err) {
       console.warn(`[resend-webhook] could not record event: ${err.message}`);

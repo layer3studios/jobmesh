@@ -72,5 +72,5 @@ export function normaliseApplied(raw) {
 }
 
 export const VALID_STAGES = [
-  'applied', 'screening', 'interview', 'offer', 'accepted', 'rejected', 'ghosted',
+  'applied', 'screening', 'assessment', 'interview', 'offer', 'accepted', 'rejected', 'ghosted', 'withdrawn',
 ];

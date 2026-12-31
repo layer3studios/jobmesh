@@ -7,9 +7,11 @@
 // every field that could identify who they were is overwritten.
 //
 // WHAT SURVIVES, AND WHY:
-//   resume_scores   numbers and skill names — no PII, and the aggregate depends on it
+//   resume_scores   numbers and skill names only; the written explanation goes
 //   stage_changes   the pipeline audit trail — no PII
-//   applications    kept, with coverNote/IP/user-agent/referer nulled
+//   applications    kept, with everything the candidate wrote or that names them removed
+//   interviews      kept, without the phone number and the written feedback
+//   assignments     the employer's task and score stay; the submitted work goes
 //   notes           kept as rows, bodies redacted, AUTHOR kept (employer's data)
 //
 // A CONTACT IS SHARED ACROSS POSTINGS. One contact per email per company means
@@ -27,6 +29,7 @@ import {
   getResumeFileForApplication, redactResumeFileForApplication,
 } from '../../models/public/resume-file-model.js';
 import { redactNotesForApplication } from '../../models/public/applicant-note-model.js';
+import { redactApplicationTraces } from './application-trace-redaction-service.js';
 import { deleteResumeFile } from '../public/resume-storage-service.js';
 import { appendAudit } from './audit-log-service.js';
 import { AUDIT_EVENTS } from '../../models/dpdp/dpdp-constants.js';
@@ -73,6 +76,7 @@ export async function anonymizeCandidateForCompany(companyId, contactId, { actor
   for (const application of applications) {
     if (await eraseResumeFor(application._id)) filesDeleted += 1;
     notesRedacted += await redactNotesForApplication(companyId, application._id);
+    filesDeleted += await redactApplicationTraces(application, { actor });
     await redactApplicationForCompany(companyId, application._id);
   }
 

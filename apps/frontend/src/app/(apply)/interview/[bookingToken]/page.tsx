@@ -9,6 +9,7 @@
 // actually prevents listing. This route must never enter sitemap.ts.
 import type { Metadata } from 'next';
 import { serverApiUrl } from '@/lib/server-fetch';
+import { getVisitorAddressHeader } from '@/lib/visitor-address';
 import type { CandidateBookingPage, PublicInterviewErrorBody } from '@/types/public-interview';
 import InterviewBookingClient from '@/components/interview/InterviewBookingClient';
 import InterviewPageTracker from '@/components/interview/InterviewPageTracker';
@@ -33,7 +34,8 @@ type LoadResult =
 async function loadBookingPage(bookingToken: string): Promise<LoadResult> {
   const response = await fetch(
     serverApiUrl(`/public/interviews/${encodeURIComponent(bookingToken)}`),
-    { cache: 'no-store' },
+    // The API limits this route per visitor, not per frontend server.
+    { cache: 'no-store', headers: await getVisitorAddressHeader() },
   );
   const body: unknown = await response.json().catch(() => ({}));
   if (response.ok) return { kind: 'ok', page: (body as { data: CandidateBookingPage }).data };

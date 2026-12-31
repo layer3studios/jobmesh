@@ -5,6 +5,7 @@
 
 import { ObjectId } from 'mongodb';
 import { col } from '../../Db/connection.js';
+import { RIGHTS_REQUEST_STATUSES, RIGHTS_REQUEST_TYPES } from './dpdp-constants.js';
 
 const rightsCol = () => col('rights_requests');
 
@@ -81,6 +82,31 @@ export async function markRightsRequestStatus(rid, status, { fulfilledByAdminId,
   if (typeof notes === 'string') set.notes = notes;
   const collection = await rightsCol();
   return collection.findOneAndUpdate({ _id: oid }, { $set: set }, { returnDocument: 'after' });
+}
+
+/**
+ * After an erasure: keep that each request was made and when, drop the address and the
+ * person's own words. Requests still open have nothing left to act on, so they close.
+ *
+ * An OPEN GRIEVANCE is left as it is: it is a complaint we still have to answer, and
+ * without the address nobody could. Returns how many were left.
+ */
+export async function anonymizeRightsRequestsForUser(userId, erasureRequestId, now = new Date()) {
+  const collection = await rightsCol();
+  const isOpen = { status: { $in: [RIGHTS_REQUEST_STATUSES.SUBMITTED, RIGHTS_REQUEST_STATUSES.IN_PROGRESS] } };
+  const openGrievance = { ...isOpen, requestType: RIGHTS_REQUEST_TYPES.GRIEVANCE };
+  const userOid = toOid(userId);
+  const ofPerson = userOid ? { userId: userOid } : { _id: toOid(erasureRequestId) };
+  await collection.updateMany(
+    { ...ofPerson, $nor: [openGrievance] },
+    { $set: { contactEmail: null, description: '', updatedAt: now } },
+  );
+  // The request being fulfilled closes last, by its own path, so a crash retries it.
+  await collection.updateMany(
+    { ...ofPerson, ...isOpen, _id: { $ne: toOid(erasureRequestId) }, requestType: { $ne: RIGHTS_REQUEST_TYPES.GRIEVANCE } },
+    { $set: { status: RIGHTS_REQUEST_STATUSES.FULFILLED, fulfilledAt: now, notes: 'Closed by the erasure of the account' } },
+  );
+  return collection.countDocuments({ ...ofPerson, ...openGrievance });
 }
 
 /** Client-safe projection. */

@@ -6,7 +6,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import {
   getUserById, touchVisit,
-  getAppliedJobs, getAppliedJobDetails, addAppliedJob, removeAppliedJob, updateAppliedJobStage,
+  getAppliedJobs, getAppliedJobDetails, addAppliedJob,
   updateSkills,
   getComeBackTo, upsertComeBackTo, removeComeBackTo,
   setDailyGoal,
@@ -16,11 +16,12 @@ import {
 import {
   storeAvatarFile, deleteAvatarFile, MAXIMUM_AVATAR_BYTES, ALLOWED_AVATAR_MIME_TYPES,
 } from '../../services/employer/avatar-storage-service.js';
+import { VALID_STAGES } from '../../models/seeker/seeker-user-shared-helpers.js';
+import { changeApplicationStage, removeApplication } from '../../services/seeker/tracker/application-tracker-service.js';
 import { findJobById } from '../../Db/jobs/queries.js';
 import { asyncHandler } from '../../middleware/async-handler-middleware.js';
 import { HttpError } from '../../middleware/error-handler-middleware.js';
 
-const VALID_STAGES = ['applied', 'screening', 'interview', 'offer', 'accepted', 'rejected', 'ghosted'];
 const router = Router();
 
 /**
@@ -147,7 +148,7 @@ router.post('/applied/:jobId', asyncHandler(async (req, res) => {
 }));
 
 router.delete('/applied/:jobId', asyncHandler(async (req, res) => {
-  res.json(await removeAppliedJob(req.user.userId, req.params.jobId));
+  res.json(await removeApplication(req.user.userId, req.params.jobId));
 }));
 
 router.patch('/applied/:jobId/stage', asyncHandler(async (req, res) => {
@@ -156,7 +157,7 @@ router.patch('/applied/:jobId/stage', asyncHandler(async (req, res) => {
   if (!VALID_STAGES.includes(stage)) {
     throw new HttpError(400, `Invalid stage. Must be one of: ${VALID_STAGES.join(', ')}`);
   }
-  const applied = await updateAppliedJobStage(req.user.userId, req.params.jobId, stage);
+  const applied = await changeApplicationStage(req.user.userId, req.params.jobId, stage);
   if (applied === null) throw new HttpError(404, 'User or applied job not found');
   res.json(applied);
 }));

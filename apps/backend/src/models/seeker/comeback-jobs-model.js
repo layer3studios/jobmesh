@@ -35,6 +35,15 @@ export async function upsertComeBackTo(userId, jobId, note) {
   return Array.isArray(result?.comeBackTo) ? result.comeBackTo : [];
 }
 
+/** Save a job, leaving an entry that is already there, and its note, alone. True when new. */
+export async function addComeBackToOnce(userId, jobId) {
+  const { modifiedCount } = await (await usersCol()).updateOne(
+    { _id: toOid(userId), 'comeBackTo.jobId': { $ne: jobId } },
+    { $push: { comeBackTo: { $each: [{ jobId, note: '', addedAt: new Date() }], $slice: -SEEKER_LIST_MAX } } },
+  );
+  return modifiedCount > 0;
+}
+
 export async function removeComeBackTo(userId, jobId) {
   const oid = toOid(userId);
   if (!oid || !jobId) return [];

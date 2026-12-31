@@ -31,6 +31,13 @@ import { createJobBrowserRouter } from './api/admin/job-browser-routes.js';
 import { createEmailLogRouter } from './api/admin/email-log-routes.js';
 import { createAlertSettingsRouter } from './api/admin/alert-settings-routes.js';
 import { createResendWebhookRouter } from './api/public/resend-webhook-route.js';
+import { createSesWebhookRouter } from './api/public/ses-webhook-route.js';
+import { createEmailUnsubscribeRouter } from './api/public/email-unsubscribe-routes.js';
+import { createMcpRouter } from './api/mcp/mcp-routes.js';
+import seekerConnectedAppRouter from './api/seeker/seeker-connected-app-routes.js';
+import seekerAlertRouter from './api/seeker/seeker-alert-routes.js';
+import seekerCareerRouter from './api/seeker/seeker-career-routes.js';
+import { savedAnswerRouter, trackerRouter } from './api/seeker/seeker-tracker-routes.js';
 import { createSeoRouter } from './api/admin/seo-routes.js';
 import { createBlogAdminRouter } from './api/admin/blog-routes.js';
 import { createPublicBlogRouter } from './api/public/public-blog-routes.js';
@@ -94,6 +101,12 @@ import { corsMiddleware } from './middleware/cors-middleware.js';
 /** Mount the whole API onto an Express app. Called once, from server.js. */
 export function registerRoutes(app) {
   // ─── Middleware ───────────────────────────────────────────────────
+  // req.ip is the visitor that nginx names in X-Forwarded-For. Only nginx and the
+  // frontend server, both on this machine, are believed: Express reads the header from
+  // the right and stops at the first address that is not local, so a value the visitor
+  // sent is never reached. What nginx must send: apps/nginx/README.md.
+  app.set('trust proxy', 'loopback');
+  app.use(createMcpRouter()); // before CORS: it checks origins and tokens itself
   app.use(corsMiddleware);
   // Svix signs the EXACT request bytes, so this one path takes the raw buffer.
   // It MUST precede the global express.json below: once json() has parsed the
@@ -148,6 +161,8 @@ export function registerRoutes(app) {
   app.use('/api/admin/funded-startups', requireAdmin, adminFundedStartupsRouter);
   app.use('/api/public/flags', createPublicFlagsRouter());
   app.use('/api/public/webhooks/resend', createResendWebhookRouter());
+  app.use('/api/public/webhooks/ses', createSesWebhookRouter());
+  app.use('/api/public/email', createEmailUnsubscribeRouter());
   app.use('/api/admin', adminRouter);
   // Admin analytics: jm_admin_token via new require-admin-middleware (D5 — standalone,
   // no seeker chain). Kept mounted separately (not under adminRouter) to preserve
@@ -157,6 +172,11 @@ export function registerRoutes(app) {
   app.use('/api/seeker/resume', requireSeeker, requireConsentForPurpose('resume_parsing'), seekerResumeRouter);
   app.use('/api/seeker/profile', requireSeeker, seekerProfileRouter);
   app.use('/api/seeker/market', requireSeeker, seekerMarketRouter);
+  app.use('/api/seeker/alerts', requireSeeker, seekerAlertRouter);
+  app.use('/api/seeker/career', requireSeeker, seekerCareerRouter);
+  app.use('/api/seeker/tracker', requireSeeker, trackerRouter);
+  app.use('/api/seeker/saved-answers', requireSeeker, savedAnswerRouter);
+  app.use('/api/seeker/connected-apps', requireSeeker, seekerConnectedAppRouter);
   app.use('/api/employer/auth', createEmployerAuthRouter());
   app.use('/api/employer/company', requireEmployer, employerCulturePhotoRouter);
   app.use('/api/employer/company', requireEmployer, employerCompanyRouter);

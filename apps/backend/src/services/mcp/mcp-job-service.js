@@ -1,0 +1,95 @@
+// FILE: src/services/mcp/mcp-job-service.js
+// What the public MCP tools answer: short lists with a JobMesh link on every item.
+// Answers are small on purpose, because they are read into someone's AI conversation.
+
+import { col } from '../../Db/connection.js';
+import { getCompanyDirectoryStats } from '../../Db/companies/directory.js';
+import { hasTextSearch } from '../../Db/jobs/jobs-query-builder.js';
+import { slugify as slugifyCompanyName } from '../../models/employer/company-slug-helpers.js';
+import { buildJobUrl, buildWebsiteUrl, toSingleLine } from '../email/templates/job-item-helpers.js';
+import { createBoundedCache } from '../shared/bounded-cache.js';
+import {
+  buildCountryClause, buildJobSearchQuery, JOB_FACTS_PROJECTION, readOpportunityType, readWorkMode,
+} from '../shared/job-facts-adapter.js';
+import { loadJobSummary } from '../shared/job-summary-helpers.js';
+
+const SEARCH_TIMEOUT_MILLISECONDS = 5000;
+const MAXIMUM_DESCRIPTION_LENGTH = 3500;
+const COMPANIES_CACHE_KEY = 'companies';
+/** Counting every company reads all active jobs, so the answer is kept ten minutes. */
+const companyCache = createBoundedCache({ ttlMilliseconds: 10 * 60_000, maxEntries: 1 });
+
+const toIsoDate = (value) => {
+  const date = value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date.toISOString().slice(0, 10) : null;
+};
+
+function toJobItem(job) {
+  return {
+    id: job._id.toString(),
+    title: toSingleLine(job.JobTitle),
+    company: toSingleLine(job.Company, 80),
+    location: job.Location ? toSingleLine(job.Location, 80) : null,
+    workMode: readWorkMode(job) ? toSingleLine(readWorkMode(job), 20) : null,
+    type: readOpportunityType(job),
+    postedOn: toIsoDate(job.PostedDate),
+    url: buildJobUrl(job._id),
+  };
+}
+
+const toSearchText = (keywords) => keywords?.replace(/["-]/g, ' ').replace(/\s+/g, ' ').trim() || null;
+
+/** One page of open jobs, best match first when there are keywords, else newest. */
+export async function searchJobs({ keywords, countryCode, city, workMode, isEntryLevelOnly, page, limit }) {
+  const boardQuery = buildJobSearchQuery({ searchText: toSearchText(keywords), city, workMode, isEntryLevelOnly });
+  const query = countryCode ? { $and: [boardQuery, buildCountryClause(countryCode)] } : boardQuery;
+  const isTextSearch = hasTextSearch(boardQuery);
+  const relevance = { relevance: { $meta: 'textScore' } };
+  // One extra row says whether there is a next page, without counting them all.
+  const jobs = await (await col('jobs'))
+    .find(query, {
+      projection: { ...JOB_FACTS_PROJECTION, Company: 1, PostedDate: 1, createdAt: 1, ...(isTextSearch ? relevance : {}) },
+      maxTimeMS: SEARCH_TIMEOUT_MILLISECONDS,
+    })
+    .sort(isTextSearch ? { ...relevance, createdAt: -1, _id: -1 } : { createdAt: -1, _id: -1 })
+    .skip((page - 1) * limit).limit(limit + 1).toArray();
+  return { jobs: jobs.slice(0, limit).map(toJobItem), page, hasMore: jobs.length > limit };
+}
+
+/** One job. "Not stated" stays null, so an assistant does not report it as a no. */
+export async function readJob(jobId) {
+  const job = await loadJobSummary(jobId);
+  const isShortened = job.descriptionText.length > MAXIMUM_DESCRIPTION_LENGTH;
+  return {
+    id: job.id, title: toSingleLine(job.title), isOpen: job.isOpen, company: job.company, location: job.location,
+    countryCodes: job.facts.countryCodes, isRemote: job.facts.isRemote, isEntryLevel: job.facts.isEntryLevel,
+    offersVisa: job.facts.offersVisa, type: job.facts.opportunityType, closesOn: toIsoDate(job.facts.closesAt),
+    skills: job.requiredSkills.slice(0, 20), minimumExperienceYears: job.minimumExperienceYears,
+    education: job.requiredEducation,
+    description: job.descriptionText.slice(0, MAXIMUM_DESCRIPTION_LENGTH), isDescriptionShortened: isShortened,
+    url: buildJobUrl(job.id),
+  };
+}
+
+async function loadCompanies() {
+  const cached = companyCache.get(COMPANIES_CACHE_KEY);
+  if (cached) return cached;
+  const companies = (await getCompanyDirectoryStats()).filter((company) => company.openRoles > 0);
+  if (companies.length > 0) companyCache.set(COMPANIES_CACHE_KEY, companies);
+  return companies;
+}
+
+/** Companies with open jobs, most jobs first. */
+export async function listCompanies({ nameContains, page, limit }) {
+  const search = nameContains?.trim().toLowerCase();
+  const matches = (await loadCompanies())
+    .filter((company) => !search || company.companyName.toLowerCase().includes(search));
+  const start = (page - 1) * limit;
+  return {
+    companies: matches.slice(start, start + limit).map((company) => ({
+      name: toSingleLine(company.companyName, 80), openJobs: company.openRoles, cities: company.cities,
+      url: buildWebsiteUrl(`/company/${slugifyCompanyName(company.companyName)}`),
+    })),
+    page, hasMore: matches.length > start + limit,
+  };
+}

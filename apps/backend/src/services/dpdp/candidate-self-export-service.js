@@ -22,6 +22,7 @@ import {
 } from '../../models/dpdp/data-export-request-model.js';
 import { FRONTEND_URL } from '../../env.js';
 import { sendTransactionalEmail } from '../email/send-email-service.js';
+import { buildSeekerDataExportByEmail } from './seeker-data-service.js';
 import { buildDataExportLinkEmail } from '../email/templates/data-export-link-template.js';
 import {
   buildCandidateExport, EXPORT_AUDIENCES,
@@ -81,5 +82,7 @@ export async function redeemCandidateDataExport(token) {
     email: request.email,
     applicationCount: applicationExports.length,
     applications: applicationExports,
+    // The link was opened from this mailbox, which proves the account is theirs too.
+    seekerAccount: await buildSeekerDataExportByEmail(request.email),
   };
 }
