@@ -11,9 +11,9 @@ Work happens on `dev`. Only the test databases `jobmesh_all_test` and `jobmesh_s
 | 4b. Full backend suite (1,888 tests), type check, production build | all pass |
 | 4b. Frontend tests | 32 of 984 fail, the same 32 as before the join (old employer and layout tests) |
 | 4c. User walk, isolation, admin checks | pass, now permanent tests: `tests/api/{seeker-journey,user-isolation,route-access}.test.js` |
-| 4c. Real server scrape | next |
-| 4d. Size test with 50,000 jobs | to do |
-| 5. docs/api-all.md, docs/go-live.md | to do |
+| 4c. Real server scrape | running; first six sources read, server peak 660 MB |
+| 4d. Size test with 50,000 jobs | done, database dropped, results below |
+| 5. docs/api-all.md, docs/go-live.md, docs/run-local.md | written; run-local still to be tried as written |
 
 ## What changed when the halves were joined
 
@@ -46,3 +46,21 @@ Real bugs, both fixed:
 
 1. The admin funnel counted `job_detail_viewed`, but the website sends `job_viewed`, so job views were always 0.
 2. Interview emails said "GMT+5:30" instead of "IST" when the server's language is US English.
+
+## Size test: 50,000 jobs of about 17 KB, on the laptop
+
+| What | Time | Peak memory of the process |
+| --- | --- | --- |
+| Migration, first run | 103 s | 261 MB |
+| Migration, second run | 2 s, nothing changed | 72 MB |
+| Migration cut off half-way, then resumed | went on from where it stopped | 259 MB |
+| Filters | 0.03 to 0.25 s | 349 MB (server) |
+| Text search | 0.1 to 0.4 s, ten at once 1 s | 349 MB (server) |
+| Filter choices, uncached | 2.1 s, then 0.02 s | 349 MB (server) |
+| Map, uncached | 0.9 s, then 0.02 s | 349 MB (server) |
+| 200 alerts, sent to a fake sender | 35 s, about 9 s per batch of 50 | 222 MB |
+
+It found a real problem, now fixed: late pages, counts and the list of company names took from 9
+seconds to minutes, because Mongo tried twelve indexes against each other. `job-index-choice.js` names
+the index now. Ranked text searches run one at a time (`job-text-ranking.js`), and a search that
+matches more than 5,000 jobs is shown newest first.
