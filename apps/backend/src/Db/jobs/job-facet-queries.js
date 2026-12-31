@@ -5,6 +5,7 @@
 
 import { col } from '../connection.js';
 import { getCountryName } from '../../core/location/country-names.js';
+import { NEWEST_INDEX, readWithIndex } from './job-index-choice.js';
 import { NOT_ADMIN_HIDDEN } from './jobs-query-builder.js';
 
 const JOBS = 'jobs';
@@ -39,7 +40,7 @@ export async function getJobFacets() {
   if (facetsCache.value && Date.now() - facetsCache.at < CACHE_MILLISECONDS) return facetsCache.value;
 
   const jobs = await col(JOBS);
-  const [counts] = await jobs.aggregate([
+  const [counts] = await readWithIndex(NEWEST_INDEX, (options) => jobs.aggregate([
     { $match: OPEN_JOBS },
     { $project: {
       places: 1, workMode: 1, visaSponsorship: 1, entryLevel: 1, opportunityType: 1, applyScope: 1, techStack: '$autoTags.techStack',
@@ -54,7 +55,7 @@ export async function getJobFacets() {
       entryLevels: countBy('entryLevel'),
       opportunityTypes: countBy('opportunityType'),
     } },
-  ], { allowDiskUse: true }).toArray();
+  ], { ...options, allowDiskUse: true }).toArray());
 
   const toChoices = (rows) => rows.map(({ _id, count }) => ({ value: _id, count }));
   const value = {

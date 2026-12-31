@@ -5,6 +5,8 @@
 // a ranked page and wrong for an email.
 
 import { col } from '../../../Db/connection.js';
+import { FIRST_SEEN_INDEX, readWithIndex } from '../../../Db/jobs/job-index-choice.js';
+import { hasTextSearch } from '../../../Db/jobs/jobs-query-builder.js';
 import { JOB_FACTS_PROJECTION, buildJobSearchQuery } from '../../shared/job-facts-adapter.js';
 
 /** A job older than this is never "new", which also bounds the sent-jobs ledger. */
@@ -48,10 +50,11 @@ export async function findNewJobsForCriteria(criteria, { now = new Date(), limit
   const jobs = await col('jobs');
   const boardQuery = buildJobSearchQuery({ ...criteria, searchText: toSearchText(criteria.keywords) });
   const firstSeenAfter = new Date(now.getTime() - NEW_JOB_WINDOW_DAYS * DAY_MILLISECONDS);
-  const candidates = await jobs
-    .find({ $and: [{ createdAt: { $gte: firstSeenAfter } }, boardQuery] }, { projection: ALERT_JOB_PROJECTION })
+  const query = { $and: [{ createdAt: { $gte: firstSeenAfter } }, boardQuery] };
+  const candidates = await readWithIndex(hasTextSearch(boardQuery) ? null : FIRST_SEEN_INDEX, (options) => jobs
+    .find(query, { ...options, projection: ALERT_JOB_PROJECTION })
     .sort({ createdAt: -1, _id: -1 })
     .limit(limit)
-    .toArray();
+    .toArray());
   return candidates.filter(buildKeywordMatcher(criteria.keywords));
 }

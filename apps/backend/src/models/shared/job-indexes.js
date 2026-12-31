@@ -67,6 +67,7 @@ export const FEED_INDEX_KEYS = [
   { Status: 1, visaSponsorship: 1, ...NEWEST_FIRST },
   { Status: 1, opportunityType: 1, ...NEWEST_FIRST },
   { Status: 1, payCurrency: 1, payYearlyMaximum: 1 },
+  { Status: 1, createdAt: -1, _id: -1 }, // job alerts and MCP: first seen by us, newest first
 ];
 
 /** Idempotent index setup. Called from server boot. */

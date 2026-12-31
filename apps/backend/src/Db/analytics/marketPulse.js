@@ -2,6 +2,7 @@
 // Role-category demand snapshot. 6-hour in-memory cache.
 
 import { col } from '../connection.js';
+import { FIRST_SEEN_INDEX, readWithIndex, ROLE_INDEX } from '../jobs/job-index-choice.js';
 
 const TTL_MS = 6 * 60 * 60 * 1000;
 let cache = null;
@@ -26,19 +27,19 @@ export async function getMarketPulse() {
   let current, thisWeek, lastWeek;
   try {
     [current, thisWeek, lastWeek] = await Promise.all([
-      jobs.aggregate([
+      readWithIndex(ROLE_INDEX, (options) => jobs.aggregate([
         { $match: baseMatch },
         { $group: { _id: '$autoTags.roleCategory', count: { $sum: 1 } } },
         { $sort: { count: -1 } },
-      ]).toArray(),
-      jobs.aggregate([
+      ], options).toArray()),
+      readWithIndex(FIRST_SEEN_INDEX, (options) => jobs.aggregate([
         { $match: { ...baseMatch, createdAt: { $gte: sevenDaysAgo } } },
         { $group: { _id: '$autoTags.roleCategory', count: { $sum: 1 } } },
-      ]).toArray(),
-      jobs.aggregate([
+      ], options).toArray()),
+      readWithIndex(FIRST_SEEN_INDEX, (options) => jobs.aggregate([
         { $match: { ...baseMatch, createdAt: { $gte: fourteenDaysAgo, $lte: sevenDaysAgo } } },
         { $group: { _id: '$autoTags.roleCategory', count: { $sum: 1 } } },
-      ]).toArray(),
+      ], options).toArray()),
     ]);
   } catch (err) {
     console.error('[getMarketPulse] aggregation failed:', err);

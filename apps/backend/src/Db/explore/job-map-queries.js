@@ -6,6 +6,7 @@
 // and once in their country. Jobs that name no place are not on the map.
 
 import { col } from '../connection.js';
+import { CITY_INDEX, COUNTRY_INDEX, readWithIndex } from '../jobs/job-index-choice.js';
 import { NOT_ADMIN_HIDDEN } from '../jobs/jobs-query-builder.js';
 
 const OPEN_JOBS = { Status: 'active', ...NOT_ADMIN_HIDDEN };
@@ -17,10 +18,13 @@ const COUNT_JOBS = {
 };
 const MOST_JOBS_FIRST = { openJobs: -1, _id: 1 };
 
-const aggregateJobs = async (pipeline) => (await col('jobs')).aggregate(pipeline, { allowDiskUse: true }).toArray();
+async function aggregateJobs(index, pipeline) {
+  const jobs = await col('jobs');
+  return readWithIndex(index, (options) => jobs.aggregate(pipeline, { ...options, allowDiskUse: true }).toArray());
+}
 
 /** [{ _id: 'IN', openJobs, entryLevelJobs }] */
-export const countJobsByCountry = () => aggregateJobs([
+export const countJobsByCountry = () => aggregateJobs(COUNTRY_INDEX, [
   { $match: { ...OPEN_JOBS, 'places.countryCode': { $ne: null } } },
   { $project: { entryLevel: 1, countryCode: { $setUnion: ['$places.countryCode'] } } }, // each country once per job
   { $unwind: '$countryCode' },
@@ -30,7 +34,7 @@ export const countJobsByCountry = () => aggregateJobs([
 ]);
 
 /** [{ _id: { city, latitude, longitude }, openJobs, entryLevelJobs }]. A null city: only the country is known. */
-export const countJobsByCity = (countryCode) => aggregateJobs([
+export const countJobsByCity = (countryCode) => aggregateJobs(COUNTRY_INDEX, [
   { $match: { ...OPEN_JOBS, 'places.countryCode': countryCode } },
   { $project: { entryLevel: 1, place: { $setUnion: [{ $map: {
     input: { $filter: { input: '$places', as: 'place', cond: { $eq: ['$$place.countryCode', countryCode] } } },
@@ -44,7 +48,7 @@ export const countJobsByCity = (countryCode) => aggregateJobs([
 
 /** { companyCount, companies: [{ companyKey, companyName, openJobs, entryLevelJobs }] }, the largest 200. */
 export async function countJobsByCompany(countryCode, cityNames) {
-  const companies = await aggregateJobs([
+  const companies = await aggregateJobs(CITY_INDEX, [
     { $match: { ...OPEN_JOBS, places: { $elemMatch: { countryCode, city: { $in: cityNames } } }, companyKey: { $type: 'string' } } },
     { $group: { _id: '$companyKey', companyName: { $first: '$Company' }, ...COUNT_JOBS } },
     { $sort: MOST_JOBS_FIRST },

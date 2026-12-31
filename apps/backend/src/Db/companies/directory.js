@@ -3,6 +3,7 @@
 
 import { ObjectId } from 'mongodb';
 import { col } from '../connection.js';
+import { COMPANY_NAME_INDEX, readWithIndex } from '../jobs/job-index-choice.js';
 
 /** Aggregated directory of all companies with active roles. */
 export async function getCompanyDirectoryStats() {
@@ -20,7 +21,7 @@ export async function getCompanyDirectoryStats() {
       },
       { $sort: { openRoles: -1 } },
     ];
-    const scrapedStats = await jobs.aggregate(pipeline).toArray();
+    const scrapedStats = await readWithIndex(COMPANY_NAME_INDEX, (options) => jobs.aggregate(pipeline, options).toArray());
 
     const formattedScraped = scrapedStats.map(stat => ({
       _id: stat._id,

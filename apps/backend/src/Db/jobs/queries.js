@@ -3,8 +3,10 @@
 
 import { ObjectId } from 'mongodb';
 import { col } from '../connection.js';
-import { buildJobsQuery, hasTextSearch, NOT_ADMIN_HIDDEN } from './jobs-query-builder.js';
+import { buildJobsQuery, NOT_ADMIN_HIDDEN } from './jobs-query-builder.js';
 import { FEED_PROJECTION, clampFeedLimit } from './jobs-feed-projection.js';
+import { COMPANY_NAME_INDEX, pickCountIndex, pickFeedIndex, readWithIndex } from './job-index-choice.js';
+import { canRankByRelevance, readRanked } from './job-text-ranking.js';
 
 const JOBS = 'jobs';
 
@@ -12,7 +14,7 @@ export { NOT_ADMIN_HIDDEN };
 export { getJobFacets } from './job-facet-queries.js';
 
 // The active-company list only changes when the scraper runs — no reason to
-// recompute a distinct() on every feed request.
+// recompute it on every feed request.
 const COMPANIES_TTL_MS = 10 * 60 * 1000;
 let companiesCache = { value: null, at: 0 };
 
@@ -21,7 +23,12 @@ async function getActiveCompaniesCached(jobs) {
   if (companiesCache.value && now - companiesCache.at < COMPANIES_TTL_MS) {
     return companiesCache.value;
   }
-  const value = await jobs.distinct('Company', { Status: 'active', ...NOT_ADMIN_HIDDEN });
+  const rows = await readWithIndex(COMPANY_NAME_INDEX, (options) => jobs.aggregate([
+    { $match: { Status: 'active', ...NOT_ADMIN_HIDDEN, Company: { $ne: null } } },
+    { $group: { _id: '$Company' } },
+    { $sort: { _id: 1 } },
+  ], options).toArray());
+  const value = rows.map(({ _id }) => _id);
   companiesCache = { value, at: now };
   return value;
 }
@@ -41,7 +48,7 @@ export const FEED_SORTS = {
  *
  * @param {object} options
  * @param {object} [options.filters] see buildJobsQuery
- * @param {'newest'|'entry-level'|'relevance'} [options.sort] relevance needs a text search
+ * @param {'newest'|'entry-level'|'relevance'} [options.sort] relevance needs a text search that is not too wide
  * @returns {{ jobs, totalJobs, totalPages, currentPage, companies }}
  */
 export async function getJobsPaginated({ page = 1, limit = 50, sort = 'newest', filters = {} } = {}) {
@@ -53,13 +60,15 @@ export async function getJobsPaginated({ page = 1, limit = 50, sort = 'newest', 
   const query = buildJobsQuery(filters);
 
   // $text ORs its words, so "software engineer" also matches a job with only one of them.
-  const isByRelevance = sort === 'relevance' && hasTextSearch(query);
+  const isByRelevance = sort === 'relevance' && await canRankByRelevance(jobs, query);
   const projection = isByRelevance ? { ...FEED_PROJECTION, _searchScore: { $meta: 'textScore' } } : FEED_PROJECTION;
   const order = isByRelevance ? FEED_SORTS.relevance : FEED_SORTS[sort === 'relevance' ? 'newest' : sort];
 
+  const readPage = (options) => jobs.find(query, options)
+    .project(projection).sort(order).skip((currentPage - 1) * safeLimit).limit(safeLimit).toArray();
   const [totalJobs, rows, companies] = await Promise.all([
-    jobs.countDocuments(query),
-    jobs.find(query).project(projection).sort(order).skip((currentPage - 1) * safeLimit).limit(safeLimit).toArray(),
+    readWithIndex(pickCountIndex(query), (options) => jobs.countDocuments(query, options)),
+    isByRelevance ? readRanked(readPage) : readWithIndex(pickFeedIndex(query, sort), readPage),
     getActiveCompaniesCached(jobs),
   ]);
 

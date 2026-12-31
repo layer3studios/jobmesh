@@ -4,6 +4,8 @@
 
 import { col } from '../../Db/connection.js';
 import { getCompanyDirectoryStats } from '../../Db/companies/directory.js';
+import { FIRST_SEEN_INDEX, readWithIndex } from '../../Db/jobs/job-index-choice.js';
+import { canRankByRelevance, readRanked } from '../../Db/jobs/job-text-ranking.js';
 import { hasTextSearch } from '../../Db/jobs/jobs-query-builder.js';
 import { slugify as slugifyCompanyName } from '../../models/employer/company-slug-helpers.js';
 import { buildJobUrl, buildWebsiteUrl, toSingleLine } from '../email/templates/job-item-helpers.js';
@@ -49,16 +51,19 @@ const toSearchText = (keywords) => keywords?.replace(/["-]/g, ' ').replace(/\s+/
 /** One page of open jobs, best match first when there are keywords, else newest. */
 export async function searchJobs({ keywords, page, limit, ...filters }) {
   const query = buildJobSearchQuery({ ...filters, searchText: toSearchText(keywords) });
-  const isTextSearch = hasTextSearch(query);
+  const collection = await col('jobs');
+  const isRanked = await canRankByRelevance(collection, query);
   const relevance = { relevance: { $meta: 'textScore' } };
   // One extra row says whether there is a next page, without counting them all.
-  const jobs = await (await col('jobs'))
+  const readPage = (options) => collection
     .find(query, {
-      projection: { ...JOB_FACTS_PROJECTION, Company: 1, PostedDate: 1, createdAt: 1, ...(isTextSearch ? relevance : {}) },
+      ...options,
+      projection: { ...JOB_FACTS_PROJECTION, Company: 1, PostedDate: 1, createdAt: 1, ...(isRanked ? relevance : {}) },
       maxTimeMS: SEARCH_TIMEOUT_MILLISECONDS,
     })
-    .sort(isTextSearch ? { ...relevance, createdAt: -1, _id: -1 } : { createdAt: -1, _id: -1 })
+    .sort(isRanked ? { ...relevance, createdAt: -1, _id: -1 } : { createdAt: -1, _id: -1 })
     .skip((page - 1) * limit).limit(limit + 1).toArray();
+  const jobs = isRanked ? await readRanked(readPage) : await readWithIndex(hasTextSearch(query) ? null : FIRST_SEEN_INDEX, readPage);
   return { jobs: jobs.slice(0, limit).map(toJobItem), page, hasMore: jobs.length > limit };
 }
 
