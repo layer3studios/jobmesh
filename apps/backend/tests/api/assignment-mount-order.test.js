@@ -1,12 +1,12 @@
 // FILE: tests/api/assignment-mount-order.test.js
 // MOUNT ORDER REGRESSION GUARD.
 //
-// server.js mounts several specific /api/public/* routers ABOVE the catch-all
+// register-routes.js mounts several specific /api/public/* routers ABOVE the catch-all
 // `app.use('/api/public', publicApplyRouter)`. Express matches mounts in
 // registration order, so if either assignment router is ever moved below that line,
 // the apply router claims the path first and every assignment request becomes a 404
 // from its 404 handler — with no error, no failing unit test, and no clue in the
-// logs. This suite builds an app in the SAME order as server.js and proves our
+// logs. This suite builds an app in the SAME order as register-routes.js and proves our
 // routes are still reachable.
 //
 // If someone moves the mounts below publicApplyRouter, THESE TESTS FAIL. That is
@@ -28,11 +28,11 @@ import resumeDownloadRouter from '../../src/api/public/resume-download-route.js'
 import publicApplyRouter from '../../src/api/public/public-apply-routes.js';
 
 const BACKEND_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SERVER_SOURCE = fs.readFileSync(path.join(BACKEND_ROOT, 'src', 'server.js'), 'utf8');
+const ROUTES_SOURCE = fs.readFileSync(path.join(BACKEND_ROOT, 'src', 'register-routes.js'), 'utf8');
 
 after(async () => { await closeTestDb(); });
 
-/** Mounted in the SAME relative order as src/server.js. */
+/** Mounted in the SAME relative order as src/register-routes.js. */
 function buildApp() {
   const app = express();
   app.use(express.json());
@@ -72,18 +72,18 @@ test('an unrelated /api/public path still falls through to the apply router', as
 });
 
 /**
- * Reads server.js as text. The runtime tests above prove the ORDER works in an app
- * we assemble ourselves; this one proves server.js itself has the same order, which
+ * Reads register-routes.js as text. The runtime tests above prove the ORDER works in an app
+ * we assemble ourselves; this one proves the real file has the same order, which
  * no amount of supertest against a hand-built app can show.
  */
-test('src/server.js mounts both assignment routers ABOVE the apply catch-all', () => {
-  const catchAll = SERVER_SOURCE.indexOf("app.use('/api/public', publicApplyRouter)");
-  const staging = SERVER_SOURCE.indexOf("app.use('/api/public/assignment-files'");
-  const download = SERVER_SOURCE.indexOf("app.use('/api/public/assignment-download'");
+test('src/register-routes.js mounts both assignment routers ABOVE the apply catch-all', () => {
+  const catchAll = ROUTES_SOURCE.indexOf("app.use('/api/public', publicApplyRouter)");
+  const staging = ROUTES_SOURCE.indexOf("app.use('/api/public/assignment-files'");
+  const download = ROUTES_SOURCE.indexOf("app.use('/api/public/assignment-download'");
 
-  assert.ok(catchAll > 0, 'the apply catch-all mount must exist in server.js');
-  assert.ok(staging > 0, 'the staging mount must exist in server.js');
-  assert.ok(download > 0, 'the download mount must exist in server.js');
+  assert.ok(catchAll > 0, 'the apply catch-all mount must exist in register-routes.js');
+  assert.ok(staging > 0, 'the staging mount must exist in register-routes.js');
+  assert.ok(download > 0, 'the download mount must exist in register-routes.js');
   assert.ok(staging < catchAll, 'assignment-files must be mounted BEFORE the apply catch-all');
   assert.ok(download < catchAll, 'assignment-download must be mounted BEFORE the apply catch-all');
 });

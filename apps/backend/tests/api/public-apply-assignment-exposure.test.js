@@ -221,11 +221,11 @@ test('LIST: a company with no assignment-bearing postings keeps every pre-chunk 
   const res = await request(buildApp()).get('/api/public/companies/acme');
   assert.deepEqual(Object.keys(res.body).sort(), ['company', 'jobs']);
   for (const job of res.body.jobs) {
-    // The five original keys, unchanged, plus the always-present assignment key.
+    // The five original keys, the two the careers page shows since, and assignment.
     for (const key of ['id', 'slug', 'title', 'location', 'employmentType']) {
       assert.ok(key in job, `job.${key} missing`);
     }
-    assert.deepEqual(Object.keys(job).sort(), ['assignment', 'employmentType', 'id', 'location', 'slug', 'title']);
+    assert.deepEqual(Object.keys(job).sort(), ['assignment', 'employmentType', 'id', 'location', 'postedAt', 'slug', 'title', 'workplaceType']);
     assert.equal(job.assignment, null);
   }
 });

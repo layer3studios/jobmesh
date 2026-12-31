@@ -2,6 +2,7 @@
 // Verifies the scraper's post-scrape extraction loop (D6/R5) via injected deps:
 // extraction fires once per new job when Gemma is configured, is skipped entirely
 // when Gemma is off, and one failing job never breaks the loop.
+import '../_helpers/test-db.js'; // MUST be first: src/Db/connection.js needs an address to load
 import '../_helpers/enable-scraper-extraction.js'; // before any src import: env.js reads flags once
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

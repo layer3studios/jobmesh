@@ -3,6 +3,7 @@
 // identity guessing, and the auto-archive threshold. No database is touched here —
 // every one of these is a function of its input.
 
+import '../_helpers/test-db.js'; // MUST be first: src/Db/connection.js needs an address to load
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'zlib';

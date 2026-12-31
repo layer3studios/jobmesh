@@ -1,5 +1,7 @@
+import '../_helpers/test-db.js'; // MUST be first: src/Db/connection.js needs an address to load
 import { test, before, afterEach, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { closeTestDb } from '../_helpers/test-db.js';
 import { initGemma } from '../../src/gemma/index.js';
 import { parseResumeText } from '../../src/services/seeker/resume-parser-service.js';
 
@@ -16,7 +18,7 @@ function withGemma(raw) {
 }
 
 afterEach(() => { globalThis.fetch = originalFetch; });
-after(() => { initGemma(''); });
+after(async () => { initGemma(''); await closeTestDb(); }); // AI use is counted in the database
 
 test('valid text returns the normalized profile shape', async () => {
   withGemma(JSON.stringify({

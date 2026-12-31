@@ -1,6 +1,7 @@
 // FILE: tests/tasks/scraper-flow.test.js
 // The fetch-then-parse split: fetching never depends on AI, and parsing is a
 // separate, flag-gated, rate-limit-stoppable phase.
+import '../_helpers/test-db.js'; // MUST be first: src/Db/connection.js needs an address to load
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 

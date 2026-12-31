@@ -19,13 +19,6 @@ import {
 } from '../../src/models/employer/index.js';
 import { col } from '../../src/Db/connection.js';
 
-/** After onboarding (which does not yet create a membership), seed the creator as
- *  Founder so the newly role-gated GET/PATCH company routes admit them. */
-async function seedFounderFor(email) {
-  const user = await (await col('employer_users')).findOne({ email });
-  await insertCompanyMember({ companyId: user.companyId, employerUserId: user._id, role: 'founder', isFounder: true });
-}
-
 function buildApp() {
   const app = express();
   app.use(express.json());
@@ -88,7 +81,6 @@ test('GET returns 404 NO_COMPANY before onboarding, then the company after', asy
   assert.equal(before.status, 404);
   assert.equal(before.body.code, 'NO_COMPANY');
   await request(app).post('/api/employer/company').set('Cookie', cookie).send({ name: 'Bolt' });
-  await seedFounderFor('od@acme.com');
   const after = await request(app).get('/api/employer/company').set('Cookie', cookie);
   assert.equal(after.status, 200);
   assert.equal(after.body.company.slug, 'bolt');
@@ -98,7 +90,6 @@ test('PATCH rejects a forged companyId key and updates valid fields from the ses
   const cookie = await userCookie('e');
   const app = buildApp();
   await request(app).post('/api/employer/company').set('Cookie', cookie).send({ name: 'Acme' });
-  await seedFounderFor('oe@acme.com');
   const forged = await request(app).patch('/api/employer/company')
     .set('Cookie', cookie).send({ name: 'New', companyId: 'deadbeefdeadbeefdeadbeef' });
   assert.equal(forged.status, 400);
@@ -134,7 +125,6 @@ test('gating — company update: 403 as Member, 200 as Founder (the claimer)', a
   const cookie = await userCookie('gu');
   const app = buildApp();
   await request(app).post('/api/employer/company').set('Cookie', cookie).send({ name: 'GateCo' });
-  await seedFounderFor('ogu@acme.com');
   const u = await (await col('employer_users')).findOne({ email: 'ogu@acme.com' });
   const memberCookie = await addRoleCookie(u.companyId, 'member');
   const denied = await request(app).patch('/api/employer/company').set('Cookie', memberCookie).send({ retentionDays: 200 });

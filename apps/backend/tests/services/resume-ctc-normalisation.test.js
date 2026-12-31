@@ -3,6 +3,7 @@
 // the same prompt returned 38 for "38 LPA" in one run and 4500000 for "45 LPA"
 // in another, on the same model. Storing both shapes in one field makes every
 // salary comparison downstream silently wrong, so the unit is decided in code.
+import '../_helpers/test-db.js'; // MUST be first: src/Db/connection.js needs an address to load
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { __testing } from '../../src/services/seeker/resume-parser-service.js';

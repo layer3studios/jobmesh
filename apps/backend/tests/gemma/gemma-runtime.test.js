@@ -3,6 +3,7 @@
 // the empty-scraper-pool fallback (C9), back-compat aliases (C8b/C8c), quota
 // independence, and the boot log wording (C10). No DB, no HTTP.
 
+import '../_helpers/test-db.js'; // MUST be first: src/Db/connection.js needs an address to load
 import '../_helpers/enable-scraper-extraction.js'; // before any src import: env.js reads flags once
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,20 +46,14 @@ test('both pools configured → two distinct clients over two distinct key manag
   assert.equal(getScraperKeyManager().totalKeyCount(), 1);
 });
 
-// C9 — the deploy-is-a-no-op guarantee.
-test('empty scraper pool → getScraperGemmaClient returns the SAME instance as scoring', () => {
-  const result = initQuietly('scoring-1', '');
-  assert.equal(result.scraperUsesFallback, true);
-  assert.equal(result.scraperLiveKeys, 0);
-  assert.equal(getScraperGemmaClient(), getScoringGemmaClient());
-  assert.ok(getScraperGemmaClient());
-});
-
-test('whitespace-only scraper keys are treated as empty → fallback', () => {
-  const result = initQuietly('scoring-1', '  ,  , ');
-  assert.equal(result.scraperUsesFallback, true);
-  assert.equal(getScraperGemmaClient(), getScoringGemmaClient());
-});
+// C9: with no keys of its own, the scraper uses the main keys through its own models.
+for (const scraperKeys of ['', '  ,  , ']) {
+  test(`no scraper keys (${JSON.stringify(scraperKeys)}): the scraper shares the main keys`, () => {
+    const result = initQuietly('scoring-1', scraperKeys);
+    assert.deepEqual([result.scraperUsesFallback, result.scraperLiveKeys], [true, 0]);
+    assert.deepEqual(getScraperGemmaClient().keys, getScoringGemmaClient().keys);
+  });
+}
 
 test('both pools empty → every getter returns null (Gemma entirely off)', () => {
   const result = initQuietly('', '');
@@ -104,27 +99,19 @@ test('blacklisting every scoring key leaves the scraper pool live, and vice vers
   assert.equal(getScoringKeyManager().getNextKey(), 'scoring-1');
 });
 
-// C10 + C12 — exact wording, and never any key material.
-test('boot log reports both pool sizes when both are configured', () => {
-  assert.deepEqual(logLinesFor('a,b', 'c'), [
-    '[gemma] Initialized — scoring pool: 2 live keys, scraper pool: 1 live keys',
-  ]);
+// C10 + C12: one line per tier, and never any key material.
+test('boot log counts the keys of each tier', () => {
+  const [employer, seeker, scraper, ...others] = logLinesFor('a,b', 'c');
+  assert.match(employer, /^\[ai\] employer tier: \d+ models × 2 keys/);
+  assert.match(seeker, /^\[ai\] seeker tier: \d+ models × 2 keys/);
+  assert.match(scraper, /^\[ai\] scraper tier: \d+ models × 1 keys/);
+  assert.equal(others.length, 0);
 });
 
-test('boot log names the fallback when only scoring is configured', () => {
-  assert.deepEqual(logLinesFor('a', ''), [
-    '[gemma] Initialized — scoring pool: 1 live keys, scraper pool: fallback (set GEMMA_SCRAPER_API_KEYS to isolate)',
-  ]);
+test('boot log says every tier is off when no keys exist', () => {
+  assert.deepEqual(logLinesFor('', ''), ['employer', 'seeker', 'scraper'].map((tier) => `[ai] ${tier} tier: DISABLED (no API keys configured)`));
 });
 
-test('boot log reports the disabled state when no keys exist', () => {
-  assert.deepEqual(logLinesFor('', ''), [
-    '[gemma] Initialized — no keys configured; extraction and scoring disabled',
-  ]);
-});
-
-test('boot log emits exactly one line and never leaks key material', () => {
-  const lines = logLinesFor('super-secret-scoring', 'super-secret-scraper');
-  assert.equal(lines.length, 1);
-  assert.doesNotMatch(lines[0], /super-secret/);
+test('boot log never leaks key material', () => {
+  assert.doesNotMatch(logLinesFor('super-secret-scoring', 'super-secret-scraper').join('\n'), /super-secret/);
 });

@@ -1,6 +1,7 @@
 // FILE: tests/services/assignment-validators.test.js
-// Pure unit tests — no DB, no test-db helper. The validators only import HttpError
-// and the model's ALLOWED_FILE_TYPES constant, neither of which touches Mongo.
+// Pure unit tests: nothing is read from the database, but the model file they import a
+// constant from loads the connection module.
+import '../_helpers/test-db.js'; // MUST be first: src/Db/connection.js needs an address to load
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
