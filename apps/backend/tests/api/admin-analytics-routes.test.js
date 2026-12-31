@@ -1,22 +1,31 @@
 // FILE: tests/api/admin-analytics-routes.test.js
 // Route tests for /api/admin/analytics/*: auth gating, per-endpoint response shapes,
 // `since` handling, the 503-when-unconfigured path, and key-secrecy. The analytics
-// service is injected (no real PostHog, no DB).
+// service is injected (no real PostHog); the database only holds the signed-in admin.
 
-import '../_helpers/test-db.js'; // MUST be first: sets ADMIN_EMAILS before env.js loads
-import { test } from 'node:test';
+import '../_helpers/test-db.js'; // MUST be first: sets env before env.js loads
+import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 
+import { closeTestDb } from '../_helpers/test-db.js';
+import { col } from '../../src/Db/connection.js';
 import { createAdminAnalyticsRouter } from '../../src/api/admin/admin-analytics-routes.js';
-import { requireSeeker, requireAdmin } from '../../src/middleware/require-seeker-middleware.js';
+import { requireAdmin } from '../../src/middleware/require-admin-middleware.js';
 import { errorHandler } from '../../src/middleware/error-handler-middleware.js';
 import { JWT_SECRET } from '../../src/env.js';
 
-const ADMIN_COOKIE = `tj_token=${jwt.sign({ userId: 'admin-1', email: 'admin@jobmesh.in' }, JWT_SECRET)}`;
+const ADMIN_EMAIL = 'analytics-admin@jobmesh.in';
+let adminCookie = null; // the admin row is read again on every request, so it must exist
+before(async () => {
+  const { insertedId } = await (await col('admin_users')).insertOne({ email: ADMIN_EMAIL, name: 'Admin', isActive: true, createdAt: new Date() });
+  adminCookie = `jm_admin_token=${jwt.sign({ adminUserId: insertedId.toString() }, JWT_SECRET)}`;
+});
+after(async () => { await (await col('admin_users')).deleteOne({ email: ADMIN_EMAIL }); await closeTestDb(); });
+
 const SEEKER_COOKIE = `tj_token=${jwt.sign({ userId: 'seeker-1', email: 'nobody@x.com' }, JWT_SECRET)}`;
 
 // Canned results keyed by query name so the route's shape functions have data to map.
@@ -43,21 +52,21 @@ function buildApp({ service = mockService } = {}) {
   const app = express();
   app.use(express.json());
   app.use(cookieParser());
-  app.use('/api/admin/analytics', requireSeeker, requireAdmin, createAdminAnalyticsRouter({ service }));
+  app.use('/api/admin/analytics', requireAdmin, createAdminAnalyticsRouter({ service }));
   app.use(errorHandler);
   return app;
 }
 
-const asAdmin = (app, url) => request(app).get(url).set('Cookie', ADMIN_COOKIE);
+const asAdmin = (app, url) => request(app).get(url).set('Cookie', adminCookie);
 
 test('401 without an auth cookie', async () => {
   const res = await request(buildApp()).get('/api/admin/analytics/volume');
   assert.equal(res.status, 401);
 });
 
-test('403 for an authenticated non-admin seeker', async () => {
+test('401 for a signed-in seeker: a seeker session is never an admin one', async () => {
   const res = await request(buildApp()).get('/api/admin/analytics/volume').set('Cookie', SEEKER_COOKIE);
-  assert.equal(res.status, 403);
+  assert.equal(res.status, 401);
 });
 
 test('200 /volume returns the volume shape', async () => {

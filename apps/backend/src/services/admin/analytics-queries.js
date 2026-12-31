@@ -87,7 +87,7 @@ export const ABANDONMENT_COLUMNS = [
 
 // Ordered stage lists so the route layer can label a funnel's one-row result.
 export const FUNNEL_STAGES = {
-  seeker_conversion_funnel: ['jobs_list_viewed', 'job_detail_viewed', 'apply_started', 'apply_submitted'],
+  seeker_conversion_funnel: ['jobs_list_viewed', 'job_viewed', 'apply_started', 'apply_submitted'],
   employer_conversion_funnel: [
     'employer_signup_completed', 'onboarding_started', 'onboarding_completed',
     'posting_form_opened', 'employer_posting_created',
@@ -106,7 +106,7 @@ export const QUERIES = {
   seeker_signups: (s) => countEvent('seeker_signup_completed', s),
   seeker_logins: (s) => countEvent('seeker_login_completed', s),
   jobs_list_views: (s) => countEvent('jobs_list_viewed', s),
-  job_detail_views: (s) => countEvent('job_detail_viewed', s),
+  job_detail_views: (s) => countEvent('job_viewed', s),
   apply_started: (s) => countEvent('apply_started', s),
   apply_submitted: (s) => countEvent('apply_submitted', s),
   apply_success_viewed: (s) => countEvent('apply_success_viewed', s),
