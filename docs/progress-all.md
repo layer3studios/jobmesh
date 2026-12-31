@@ -8,8 +8,10 @@ Work happens on `dev`. Only the test databases `jobmesh_all_test` and `jobmesh_s
 | 2. Users side reads the real job facts | done |
 | 3. 7-day deletion wait, old-request report, 2-year audit log | done |
 | 4a. The 15 known test failures | explained and fixed, see below |
-| 4b. Full suites, frontend checks, build | next |
-| 4c. Real server scrape, user walk, isolation, admin checks | to do |
+| 4b. Full backend suite (1,888 tests), type check, production build | all pass |
+| 4b. Frontend tests | 32 of 984 fail, the same 32 as before the join (old employer and layout tests) |
+| 4c. User walk, isolation, admin checks | pass, now permanent tests: `tests/api/{seeker-journey,user-isolation,route-access}.test.js` |
+| 4c. Real server scrape | next |
 | 4d. Size test with 50,000 jobs | to do |
 | 5. docs/api-all.md, docs/go-live.md | to do |
 
