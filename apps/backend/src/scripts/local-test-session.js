@@ -1,6 +1,6 @@
 // FILE: src/scripts/local-test-session.js
 // Signs you in on your own computer without Google. Makes one test student, one company
-// and one admin, and prints a line to paste in the browser console for each.
+// and one admin, shows the employer side, and prints a line to paste in the browser console for each.
 //
 //   node src/scripts/local-test-session.js
 //
@@ -9,6 +9,7 @@
 import jwt from 'jsonwebtoken';
 import { EMPLOYER_JWT_SECRET, JWT_SECRET, MONGO_URI } from '../env.js';
 import { col, closeDb } from '../Db/connection.js';
+import { setFeatureFlag } from '../models/admin/feature-flags-model.js';
 import { upsertAdminByEmail } from '../models/admin/index.js';
 import { findOrCreateEmployerGoogleUser } from '../models/employer/index.js';
 import { findOrCreateGoogleUser } from '../models/seeker/index.js';
@@ -37,10 +38,11 @@ const printCookie = (label, name, payload, secret) => {
 async function main() {
   assertLocalTestDatabase(MONGO_URI);
   const seeker = await findOrCreateGoogleUser({ googleId: 'local-student', email: 'student@example.com', name: 'Test Student', picture: null });
-  await (await col('users')).updateOne({ _id: seeker._id, parsedProfile: { $in: [null] } }, { $set: { parsedProfile: TEST_PROFILE } });
+  await (await col('users')).updateOne({ _id: seeker._id, parsedProfile: null }, { $set: { parsedProfile: TEST_PROFILE } });
   const employer = await findOrCreateEmployerGoogleUser({ googleId: 'local-founder', email: 'founder@example.com', name: 'Test Founder', picture: null });
   if (!employer.companyId) await onboardEmployerCompany({ employerUserId: employer._id.toString(), name: 'Test Company' });
   const admin = await upsertAdminByEmail({ email: 'admin@example.com', role: 'super_admin', notes: 'Local test', invitedByAdminUserId: null });
+  await setFeatureFlag('employerSideEnabled', true, admin._id); // hidden until launch, and needed for /employer
 
   console.log('Open http://localhost:3001, press F12, choose "Console", paste a line, then reload the page.');
   printCookie('Student', 'tj_token', { userId: seeker._id.toString(), email: seeker.email }, JWT_SECRET);
