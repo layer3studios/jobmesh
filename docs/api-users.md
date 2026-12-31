@@ -1,5 +1,7 @@
 # Users API
 
+> Replaced by [api-all.md](api-all.md), which has the current fields. Kept for its history.
+
 Routes added on branch `be/users`. The example responses are real output from the test database.
 
 **Common rules**

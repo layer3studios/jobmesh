@@ -1,5 +1,7 @@
 # Jobs API
 
+> Replaced by [api-all.md](api-all.md), which has the current fields. Kept for its history.
+
 For whoever builds the UI. Every example is a real answer from a small test scrape of
 30 December 2026 (5 companies per source), shortened where marked with `…`.
 
