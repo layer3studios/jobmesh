@@ -3,8 +3,7 @@
 // to a company, and a follow-up. The recipient is the company's published hiring email
 // or an address the student types; nothing is looked up or guessed.
 
-import { col } from '../../../Db/connection.js';
-import { NOT_ADMIN_HIDDEN } from '../../../Db/jobs/jobs-query-builder.js';
+import { toCompanyKey } from '../../../core/company-key-helpers.js';
 import { HttpError } from '../../../middleware/error-handler-middleware.js';
 import { getProfileForUser } from '../../../models/seeker/seeker-profile-helpers.js';
 import { getUserById } from '../../../models/seeker/index.js';
@@ -12,7 +11,7 @@ import {
   countRemainingUses, reserveDailyUse, USAGE_NAMES,
 } from '../../../models/seeker/daily-usage-model.js';
 import { buildJobUrl } from '../../email/templates/job-item-helpers.js';
-import { readHiringEmail } from '../../shared/job-facts-adapter.js';
+import { getCompanyProfile } from '../../explore/company-profile-service.js';
 import { loadJobSummary } from '../../shared/job-summary-helpers.js';
 import { requestAiTask, AI_TASK_KINDS } from '../ai/ai-task-service.js';
 import { toJobPromptData, toResumePromptData } from '../ai/ai-text-helpers.js';
@@ -33,18 +32,24 @@ function readCompanyName(value) {
   return name;
 }
 
-/** The hiring email the company published on one of its own open jobs, or null. */
-async function findPublishedHiringEmail({ companyName }) {
-  const jobs = await (await col('jobs'))
-    .find({ Company: companyName, Status: 'active', ...NOT_ADMIN_HIDDEN })
-    .sort({ createdAt: -1 }).limit(20).toArray();
-  return jobs.map(readHiringEmail).find(isPlainEmailAddress) ?? null;
+/**
+ * An address the company published for applicants, with the page it was read on, or null.
+ * One from this very posting comes first, then the one seen last. The company page decides
+ * which addresses belong to the company: two companies can share a name.
+ */
+async function findPublishedContact(companyName, applicationUrl) {
+  const companyKey = toCompanyKey(companyName);
+  const profile = companyKey ? await getCompanyProfile(companyKey) : null;
+  const contacts = (profile?.hiringEmails ?? []).filter(({ email }) => isPlainEmailAddress(email));
+  return contacts.find(({ sourceUrl }) => applicationUrl && sourceUrl === applicationUrl) ?? contacts[0] ?? null;
 }
 
-async function resolveRecipient(typedEmail, companyName) {
-  if (typedEmail) return { to: typedEmail, recipientSource: 'typed' };
-  const publishedEmail = companyName ? await findPublishedHiringEmail({ companyName }) : null;
-  return { to: publishedEmail, recipientSource: publishedEmail ? 'published' : null };
+async function resolveRecipient(typedEmail, companyName, applicationUrl = null) {
+  if (typedEmail) return { to: typedEmail, recipientSource: 'typed', publishedContact: null };
+  const contact = companyName ? await findPublishedContact(companyName, applicationUrl) : null;
+  if (!contact) return { to: null, recipientSource: null, publishedContact: null };
+  const { email, quote, sourceType, sourceUrl, lastSeenAt } = contact;
+  return { to: email, recipientSource: 'published', publishedContact: { quote, sourceType, sourceUrl, lastSeenAt } };
 }
 
 async function readStudentName(userId, profile) {
@@ -65,7 +70,7 @@ export async function createColdEmailDraft(userId, body, dependencies = {}) {
     throw new HttpError(429, `You can write ${COLD_EMAIL_DAILY_LIMIT} emails a day`, 'COLD_EMAIL_LIMIT_REACHED');
   }
 
-  const { to, recipientSource } = await resolveRecipient(typedEmail, companyName);
+  const { to, recipientSource, publishedContact } = await resolveRecipient(typedEmail, companyName, job?.applicationUrl);
   const studentName = await readStudentName(userId, profile);
   const matchedSkills = job ? compareSkills(job, profile).found : [];
   const ai = await requestAiTask({
@@ -76,7 +81,7 @@ export async function createColdEmailDraft(userId, body, dependencies = {}) {
     },
   }, dependencies);
   return {
-    to, recipientSource,
+    to, recipientSource, publishedContact,
     draft: toDraft(to, buildColdEmailTemplate({ profile, studentName, job, companyName, matchedSkills })),
     ai,
     remainingToday: await countRemainingUses(userId, USAGE_NAMES.COLD_EMAILS, COLD_EMAIL_DAILY_LIMIT, now),
@@ -87,9 +92,9 @@ export async function createColdEmailDraft(userId, body, dependencies = {}) {
 export async function createFollowUpDraft(userId, jobId, body = {}) {
   const typedEmail = readRecipientEmail(body?.recipientEmail);
   const application = await findApplication(userId, jobId);
-  const { to, recipientSource } = await resolveRecipient(typedEmail, application.company);
+  const { to, recipientSource, publishedContact } = await resolveRecipient(typedEmail, application.company, application.applicationURL);
   const studentName = await readStudentName(userId, await getProfileForUser(userId));
-  return { to, recipientSource, draft: toDraft(to, buildFollowUpTemplate({ studentName, application })) };
+  return { to, recipientSource, publishedContact, draft: toDraft(to, buildFollowUpTemplate({ studentName, application })) };
 }
 
 /** A LinkedIn people search the student opens themselves. LinkedIn is never fetched. */

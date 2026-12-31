@@ -4,6 +4,7 @@
 
 import crypto from 'node:crypto';
 import { IANAZone } from 'luxon';
+import { OPPORTUNITY_TYPES } from '../../../core/jobFacts/opportunity-type.js';
 import { HttpError } from '../../../middleware/error-handler-middleware.js';
 import { isCountryCode } from '../../shared/country-code-helpers.js';
 
@@ -15,7 +16,7 @@ export const DEFAULT_WEEKDAY = 1; // ISO weekday: 1 is Monday, 7 is Sunday
 const MAXIMUM_NAME_LENGTH = 80;
 const MAXIMUM_KEYWORDS_LENGTH = 120;
 const MAXIMUM_CITY_LENGTH = 80;
-const OPPORTUNITY_TYPE_PATTERN = /^[a-z][a-z-]{1,39}$/;
+const KNOWN_OPPORTUNITY_TYPES = Object.values(OPPORTUNITY_TYPES);
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/g;
 
 const reject = (message, code) => { throw new HttpError(400, message, code); };
@@ -30,11 +31,11 @@ function readText(value, fieldName, maximumLength) {
 }
 
 /** An ISO country code such as "IN", or null when none was given. */
-export function readCountryCode(value) {
+export function readCountryCode(value, fieldName = 'countryCode') {
   if (isBlank(value)) return null;
   const code = typeof value === 'string' ? value.trim().toUpperCase() : '';
   if (!isCountryCode(code)) {
-    reject('countryCode must be a two-letter country code, such as IN', 'INVALID_COUNTRY');
+    reject(`${fieldName} must be a two-letter country code, such as IN`, 'INVALID_COUNTRY');
   }
   return code;
 }
@@ -68,9 +69,8 @@ export function validateCriteria(input) {
     reject(`workMode must be one of: ${WORK_MODES.join(', ')}`, 'INVALID_ALERT');
   }
   const opportunityType = isBlank(source.opportunityType) ? null : source.opportunityType;
-  if (opportunityType !== null
-    && !(typeof opportunityType === 'string' && OPPORTUNITY_TYPE_PATTERN.test(opportunityType))) {
-    reject('opportunityType must be a short name, such as internship', 'INVALID_ALERT');
+  if (opportunityType !== null && !KNOWN_OPPORTUNITY_TYPES.includes(opportunityType)) {
+    reject(`opportunityType must be one of: ${KNOWN_OPPORTUNITY_TYPES.join(', ')}`, 'INVALID_ALERT');
   }
   const criteria = {
     keywords: readText(source.keywords, 'keywords', MAXIMUM_KEYWORDS_LENGTH)?.toLowerCase() ?? null,
@@ -79,6 +79,9 @@ export function validateCriteria(input) {
     workMode,
     opportunityType,
     isEntryLevelOnly: readBoolean(source.isEntryLevelOnly, 'isEntryLevelOnly'),
+    // Both keep only jobs that say so in the posting; most postings do not.
+    isVisaSponsoredOnly: readBoolean(source.isVisaSponsoredOnly, 'isVisaSponsoredOnly'),
+    canApplyFrom: readCountryCode(source.canApplyFrom, 'canApplyFrom'),
   };
   if (!Object.values(criteria).some(Boolean)) {
     reject('Choose at least one thing to search for', 'EMPTY_ALERT');
@@ -88,9 +91,14 @@ export function validateCriteria(input) {
 
 /** Equal searches get equal keys, whoever saved them. */
 export function buildQueryKey(criteria) {
-  const { keywords, countryCode, city, workMode, opportunityType, isEntryLevelOnly } = criteria;
+  const {
+    keywords, countryCode, city, workMode, opportunityType, isEntryLevelOnly, isVisaSponsoredOnly, canApplyFrom,
+  } = criteria;
   return crypto.createHash('sha256')
-    .update(JSON.stringify([keywords, countryCode, city?.toLowerCase() ?? null, workMode, opportunityType, isEntryLevelOnly]))
+    .update(JSON.stringify([
+      keywords, countryCode, city?.toLowerCase() ?? null, workMode, opportunityType, isEntryLevelOnly,
+      Boolean(isVisaSponsoredOnly), canApplyFrom ?? null,
+    ]))
     .digest('hex');
 }
 
@@ -99,6 +107,8 @@ export function describeCriteria(criteria) {
   return [
     criteria.keywords, criteria.isEntryLevelOnly ? 'entry level' : null, criteria.opportunityType,
     criteria.workMode, criteria.city, criteria.countryCode,
+    criteria.isVisaSponsoredOnly ? 'visa sponsored' : null,
+    criteria.canApplyFrom ? `open to ${criteria.canApplyFrom}` : null,
   ].filter(Boolean).join(' · ').slice(0, MAXIMUM_NAME_LENGTH);
 }
 

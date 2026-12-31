@@ -18,6 +18,8 @@ export const CHECK_STATUSES = Object.freeze({ BLOCKED: 'blocked', CHECK: 'check'
 
 /** Above this, "20 years" is the company's age, not a requirement. */
 const HIGHEST_PLAUSIBLE_YEARS = 15;
+/** From here on, a job that is "not entry level" may well suit the student. */
+const ENTRY_LEVEL_YEARS = 2;
 const DEGREE_LEVELS = [
   { level: 3, name: 'doctorate', pattern: /\b(?:ph\.?\s?d|doctorate|doctoral)\b/i },
   { level: 2, name: "master's degree", pattern: /\b(?:master'?s?|m\.?\s?tech|m\.?\s?sc|m\.?\s?e\.|mba|mca|m\.?\s?com|post[\s-]?graduate)\b/i },
@@ -53,16 +55,22 @@ function checkCountry(job, applicant) {
     : `The job is in ${names}, and you can work in ${listCountries(applicant.workCountryCodes)}.`);
 }
 
-/** A visa only matters when the student cannot already work in the job's country. */
+/**
+ * A visa only matters when the student cannot already work in the job's country. "Anyone
+ * may apply" does not settle it: only a remote job can be done without moving.
+ */
 function checkVisa(job, applicant, countryCheck) {
-  if (countryCheck.status !== CHECK || job.facts.countryCodes.length === 0 || applicant.workCountryCodes.length === 0) {
-    return toCheck(CHECK_TYPES.VISA, countryCheck.status === OK ? OK : UNKNOWN,
-      countryCheck.status === OK ? 'You do not need a visa for this job.' : 'Not checked.');
+  const { countryCodes, isRemote, offersVisa, visaQuote } = job.facts;
+  const canWorkThere = countryCodes.some((code) => applicant.workCountryCodes.includes(code));
+  if (canWorkThere || (countryCheck.status === OK && isRemote === true)) {
+    return toCheck(CHECK_TYPES.VISA, OK, 'You do not need a visa for this job.');
   }
-  if (job.facts.offersVisa === true) return toCheck(CHECK_TYPES.VISA, OK, 'The job says it sponsors a visa.', job.facts.visaQuote);
-  if (job.facts.offersVisa === false) {
-    return toCheck(CHECK_TYPES.VISA, BLOCKED, `The job says it does not sponsor a visa for ${listCountries(job.facts.countryCodes)}.`,
-      job.facts.visaQuote);
+  if (countryCheck.status === BLOCKED || countryCodes.length === 0 || applicant.workCountryCodes.length === 0) {
+    return toCheck(CHECK_TYPES.VISA, UNKNOWN, 'Not checked.');
+  }
+  if (offersVisa === true) return toCheck(CHECK_TYPES.VISA, OK, 'The job says it sponsors a visa.', visaQuote);
+  if (offersVisa === false) {
+    return toCheck(CHECK_TYPES.VISA, BLOCKED, `The job says it does not sponsor a visa for ${listCountries(countryCodes)}.`, visaQuote);
   }
   return toCheck(CHECK_TYPES.VISA, CHECK, 'You may need a visa, and the job does not say if it sponsors one.');
 }
@@ -82,9 +90,20 @@ function readRequiredYears(job) {
   return highest ? { years: highest.min, quote: highest.raw.trim() } : { years: null, quote: null };
 }
 
+/** For a job that asks for no number of years: what it says about the level. */
+function checkEntryLevel(job, applicant) {
+  const { isEntryLevel, entryLevelQuote } = job.facts;
+  if (isEntryLevel === true) return toCheck(CHECK_TYPES.EXPERIENCE, OK, 'The job is meant for people starting out.', entryLevelQuote);
+  const isStartingOut = applicant.experienceYears === null || applicant.experienceYears < ENTRY_LEVEL_YEARS;
+  if (isEntryLevel === false && isStartingOut) {
+    return toCheck(CHECK_TYPES.EXPERIENCE, CHECK, 'The job is not meant for people starting out.', entryLevelQuote);
+  }
+  return toCheck(CHECK_TYPES.EXPERIENCE, UNKNOWN, 'The job does not say how much experience it wants.');
+}
+
 function checkExperience(job, applicant) {
   const { years: requiredYears, quote } = readRequiredYears(job);
-  if (requiredYears === null) return toCheck(CHECK_TYPES.EXPERIENCE, UNKNOWN, 'The job does not say how much experience it wants.');
+  if (requiredYears === null) return checkEntryLevel(job, applicant);
   if (requiredYears === 0) return toCheck(CHECK_TYPES.EXPERIENCE, OK, 'The job is open to people without experience.', quote);
   const asked = `The job asks for ${requiredYears}+ ${requiredYears === 1 ? 'year' : 'years'} of experience`;
   if (applicant.experienceYears === null) return toCheck(CHECK_TYPES.EXPERIENCE, CHECK, `${asked}.`, quote);

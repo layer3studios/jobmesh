@@ -1,82 +1,67 @@
 // FILE: src/services/shared/job-facts-adapter.js
-// The ONLY place the user features read the job facts owned by the jobs pipeline:
-// country, who can apply, visa, entry level, opportunity type, closing date and
-// hiring email. Jobs stored before those facts existed simply lack them, so every
-// reader falls back to what older jobs do carry, or answers null for "not known".
-// Null is an answer: callers must never turn it into a yes or a no.
+// The ONLY place the user features read the facts stored on a job (core/jobFacts):
+// country, who can apply, visa, entry level, type and closing date.
+//
+// UNKNOWN IS AN ANSWER. It is always null here, and callers must never turn it into a
+// yes or a no. The older guesses on a job (isEntryLevel, autoTags) are not read at all.
+//
+// Jobs an employer posts here have no stored facts. For those, only what the employer
+// filled in is read: the location, the work mode and the deadline.
 
-// The whole module, not named imports: the jobs pipeline is replacing its COUNTRIES
-// table with a city list, and a missing named import would stop the server booting.
-import * as targetCountries from '../../core/target-countries.js';
+import { normalizeWorkMode } from '../../core/processor/mappers/mapper-helpers.js';
+import { resolveLocation } from '../../core/location/resolve-location.js';
 import { buildJobsQuery } from '../../Db/jobs/jobs-query-builder.js';
-import { ALL_COUNTRY_CODES, getCountryName, isCountryCode } from './country-code-helpers.js';
+import { isCountryCode } from './country-code-helpers.js';
 
-/** Fields of the facts, as documented in docs/api-jobs.md. */
-const FACT_FIELDS = Object.freeze([
-  'places', 'countryCode', 'workMode', 'applyScope', 'applyCountryCodes', 'applyQuote',
-  'visaSponsorship', 'visaSponsorshipQuote', 'entryLevel', 'opportunityType',
-]);
-/** What an employer sets on a job posted here. */
-const POSTED_DEADLINE_FIELD = 'applicationDeadline';
-/** Not stored by the pipeline yet. Rename them here if it picks other names. */
-const CLOSES_AT_FIELD = 'closesAt';
-const HIRING_EMAIL_FIELD = 'hiringEmail';
 /** readWhoCanApply answers this when a job is open to people everywhere. */
 export const ANYWHERE = 'worldwide';
 
-const countryOfLocation = (location) => targetCountries.countryOf(location, ALL_COUNTRY_CODES);
-
 /** Projection covering every fact, for callers that load only what they need. */
 export const JOB_FACTS_PROJECTION = Object.freeze(Object.fromEntries([
-  ...FACT_FIELDS, POSTED_DEADLINE_FIELD, CLOSES_AT_FIELD, HIRING_EMAIL_FIELD,
-  'Location', 'AllLocations', 'WorkplaceType', 'IsRemote', 'ContractType', 'isEntryLevel', 'JobTitle',
-  'autoTags',
+  'places', 'countryCode', 'workMode', 'applyScope', 'applyCountryCodes', 'applyQuote',
+  'visaSponsorship', 'visaSponsorshipQuote', 'entryLevel', 'entryLevelQuote', 'opportunityType',
+  'closesAt', 'closesAtQuote', 'applicationDeadline', 'Location', 'JobTitle', 'autoTags',
 ].map((field) => [field, 1])));
+
+const toYesNo = (answer) => ({ yes: true, no: false }[answer] ?? null);
+const unique = (values) => [...new Set(values)];
+
+const countriesOfLocation = (location) => (typeof location === 'string'
+  ? resolveLocation(location).places.map((place) => place.countryCode).filter(Boolean) : []);
 
 /** "in" or "India" to "IN"; null when it names no country. */
 export function toCountryCode(value) {
   if (typeof value !== 'string' || !value.trim()) return null;
-  const text = value.trim();
-  const code = text.toUpperCase() === 'UK' ? 'GB' : text.toUpperCase();
-  return isCountryCode(code) ? code : countryOfLocation(text);
+  const code = value.trim().toUpperCase() === 'UK' ? 'GB' : value.trim().toUpperCase();
+  return isCountryCode(code) ? code : countriesOfLocation(value)[0] ?? null;
 }
 
-/** Every country a job is in: the stored places, else read from its location text. */
+/** Every country a job is in. Empty when it names none, or a city that is in several. */
 export function readJobCountryCodes(job) {
-  const stored = [...(job?.places ?? []).map((place) => place?.countryCode), job?.countryCode]
-    .map(toCountryCode).filter(Boolean);
-  if (stored.length > 0) return [...new Set(stored)];
-  const locations = [job?.Location, job?.location, ...(job?.AllLocations ?? [])];
-  return [...new Set(locations.map((location) => (
-    typeof location === 'string' ? countryOfLocation(location) : null)).filter(Boolean))];
+  const hasStoredPlaces = Array.isArray(job?.places) || Boolean(job?.countryCode);
+  if (!hasStoredPlaces) return unique(countriesOfLocation(job?.location));
+  return unique([...(job.places ?? []).map((place) => place?.countryCode), job.countryCode].filter(isCountryCode));
 }
 
-/** "remote", "hybrid", "on-site", the older free text, or null. */
+/** "remote", "hybrid", "on-site", or null when the job does not say. */
 export function readWorkMode(job) {
-  if (job?.workMode && job.workMode !== 'unknown') return job.workMode;
-  return job?.WorkplaceType || null;
-}
-
-export function readIsRemote(job) {
-  const workMode = readWorkMode(job);
-  if (['remote', 'hybrid', 'on-site'].includes(workMode)) return workMode === 'remote';
-  return job?.IsRemote === true || /\bremote\b/i.test(`${workMode ?? ''} ${job?.Location ?? ''}`);
+  if (job?.workMode) return job.workMode === 'unknown' ? null : job.workMode;
+  return normalizeWorkMode(job?.workplaceType);
 }
 
 /** true, false, or null when the job does not say. */
-export function readOffersVisa(job) {
-  return { yes: true, no: false }[job?.visaSponsorship] ?? null;
+export function readIsRemote(job) {
+  const workMode = readWorkMode(job);
+  return workMode === null ? null : workMode === 'remote';
 }
 
-/** The stored type, else "internship" when the title or contract says so, else null. */
-export function readOpportunityType(job) {
-  if (typeof job?.opportunityType === 'string') return job.opportunityType;
-  return /\bintern(ship)?s?\b/i.test(`${job?.JobTitle ?? ''} ${job?.ContractType ?? ''}`) ? 'internship' : null;
-}
+export const readOffersVisa = (job) => toYesNo(job?.visaSponsorship);
+export const readIsEntryLevel = (job) => toYesNo(job?.entryLevel);
+export const readOpportunityType = (job) => job?.opportunityType ?? null;
 
-/** Closing date as a Date, or null. */
+/** The end of the last day to apply, or null. A calendar day: show it in UTC. */
 export function readClosesAt(job) {
-  const value = job?.[CLOSES_AT_FIELD] ?? job?.[POSTED_DEADLINE_FIELD];
+  const value = job?.closesAt ?? job?.applicationDeadline;
   const date = value ? new Date(value) : null;
   return date && !Number.isNaN(date.getTime()) ? date : null;
 }
@@ -88,57 +73,43 @@ export function readWhoCanApply(job) {
   return job?.applyScope === 'countries' && codes.length > 0 ? codes : null;
 }
 
-export const readHiringEmail = (job) => job?.[HIRING_EMAIL_FIELD] ?? null;
-
-export function readIsEntryLevel(job) {
-  if (job?.entryLevel === 'yes' || job?.entryLevel === 'no') return job.entryLevel === 'yes';
-  return job?.isEntryLevel === true || job?.autoTags?.experienceBand === 'Fresher (0-1y)';
-}
-
-/** All facts together, for one job. */
+/** All facts together, for one job. A quote is the posting's own words. */
 export function readJobFacts(job) {
   return {
     countryCodes: readJobCountryCodes(job),
+    workMode: readWorkMode(job),
     isRemote: readIsRemote(job),
     whoCanApply: readWhoCanApply(job),
     whoCanApplyQuote: job?.applyQuote ?? null,
     offersVisa: readOffersVisa(job),
     visaQuote: job?.visaSponsorshipQuote ?? null,
     isEntryLevel: readIsEntryLevel(job),
+    entryLevelQuote: job?.entryLevelQuote ?? null,
     opportunityType: readOpportunityType(job),
     closesAt: readClosesAt(job),
+    closesAtQuote: job?.closesAtQuote ?? null,
   };
 }
 
-const escapeRegex = (term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const listOf = (value) => (value ? [value] : []);
 
 /**
- * Mongo filter for the jobs in a country: by the stored places, or, for a job without
- * them, by a location text that names the country, a region or a city of it. The text
- * is loose; readJobCountryCodes gives the exact answer afterwards.
+ * The job board's own filter for a user's search. Every filter keeps only jobs that
+ * STATE the wanted answer, so a job that does not say is never sent as if it did.
+ * buildJobsQuery ignores names it does not know; job-search-filters.test.js notices.
  */
-export function buildCountryClause(countryCode) {
-  const countryName = getCountryName(countryCode);
-  const known = targetCountries.COUNTRIES?.[countryCode];
-  const terms = [countryName, ...(known?.names ?? []), ...(known?.regions ?? []), ...(known?.cities ?? [])]
-    .map(escapeRegex).join('|');
-  const namesCountry = { $regex: terms, $options: 'i' };
-  return { $or: [
-    { 'places.countryCode': countryCode },
-    { 'places.0': { $exists: false }, $or: [{ Location: namesCountry }, { AllLocations: namesCountry }] },
-  ] };
-}
-
-/**
- * The job board's own filter for a user's search. Both spellings of each option are
- * given: the jobs pipeline renames them, and buildJobsQuery ignores a name it does not
- * know, which would drop the filter without an error. The country is not passed; use
- * buildCountryClause, which also finds jobs without stored places.
- */
-export function buildJobSearchQuery({ searchText, city, workMode, isEntryLevelOnly }) {
-  const cities = city ? [city] : [];
+export function buildJobSearchQuery({
+  searchText, countryCode, city, workMode, opportunityType, isEntryLevelOnly, isVisaSponsoredOnly, canApplyFrom,
+}) {
   return buildJobsQuery({
-    searchFilter: searchText, locations: cities, workplace: workMode ?? null, entryLevel: isEntryLevelOnly || null,
-    searchText, cities, workModes: workMode ? [workMode] : [], isEntryLevelOnly: Boolean(isEntryLevelOnly),
+    searchText,
+    countries: listOf(countryCode),
+    cities: listOf(city),
+    workModes: listOf(workMode),
+    opportunityTypes: listOf(opportunityType),
+    entryLevels: isEntryLevelOnly ? ['yes'] : [],
+    visaSponsorship: isVisaSponsoredOnly ? ['yes'] : [],
+    applyCountries: listOf(canApplyFrom),
+    applyScopes: canApplyFrom ? [ANYWHERE] : [], // open to the world includes them
   });
 }

@@ -23,6 +23,7 @@ export function toJobSummary(job) {
     isOpen: (job.Status ?? job.status) === 'active', // the same test the job board uses
     company: job.Company ?? job.companyName ?? null,
     location: job.Location ?? job.location ?? null,
+    applicationUrl: job.ApplicationURL ?? null,
     descriptionText,
     requiredSkills: statedSkills.length > 0 ? statedSkills : inferredSkills(),
     // False means the skills were found in the text, not marked as required there.

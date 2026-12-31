@@ -8,6 +8,7 @@ import {
   toPublicAlert, MAXIMUM_ALERTS_PER_USER,
 } from '../../../models/seeker/job-alert-model.js';
 import { calculateNextRunAt } from './alert-schedule-helpers.js';
+import { readJobFacts } from '../../shared/job-facts-adapter.js';
 import { findNewJobsForCriteria } from './alert-job-matcher-service.js';
 import { validateAlert, validateCriteria } from './alert-validator.js';
 
@@ -59,6 +60,7 @@ export async function previewCriteria(input, now = new Date()) {
       company: job.Company,
       location: job.Location ?? null,
       firstSeenAt: job.createdAt,
+      facts: readJobFacts(job),
     })),
   };
 }

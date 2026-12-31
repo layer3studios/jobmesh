@@ -8,13 +8,14 @@ import { hasTextSearch } from '../../Db/jobs/jobs-query-builder.js';
 import { slugify as slugifyCompanyName } from '../../models/employer/company-slug-helpers.js';
 import { buildJobUrl, buildWebsiteUrl, toSingleLine } from '../email/templates/job-item-helpers.js';
 import { createBoundedCache } from '../shared/bounded-cache.js';
-import {
-  buildCountryClause, buildJobSearchQuery, JOB_FACTS_PROJECTION, readOpportunityType, readWorkMode,
-} from '../shared/job-facts-adapter.js';
+import { toCompanyKey } from '../../core/company-key-helpers.js';
+import { getCompanyProfile } from '../explore/company-profile-service.js';
+import { buildJobSearchQuery, JOB_FACTS_PROJECTION, readJobFacts } from '../shared/job-facts-adapter.js';
 import { loadJobSummary } from '../shared/job-summary-helpers.js';
 
 const SEARCH_TIMEOUT_MILLISECONDS = 5000;
 const MAXIMUM_DESCRIPTION_LENGTH = 3500;
+const MAXIMUM_HIRING_EMAILS = 3;
 const COMPANIES_CACHE_KEY = 'companies';
 /** Counting every company reads all active jobs, so the answer is kept ten minutes. */
 const companyCache = createBoundedCache({ ttlMilliseconds: 10 * 60_000, maxEntries: 1 });
@@ -24,14 +25,20 @@ const toIsoDate = (value) => {
   return date && !Number.isNaN(date.getTime()) ? date.toISOString().slice(0, 10) : null;
 };
 
+/** The facts as every tool names them. Null: the posting does not say. */
+const toFactFields = (facts) => ({
+  countryCodes: facts.countryCodes, workMode: facts.workMode, type: facts.opportunityType,
+  isEntryLevel: facts.isEntryLevel, offersVisa: facts.offersVisa, whoCanApply: facts.whoCanApply,
+  closesOn: toIsoDate(facts.closesAt),
+});
+
 function toJobItem(job) {
   return {
     id: job._id.toString(),
     title: toSingleLine(job.JobTitle),
     company: toSingleLine(job.Company, 80),
     location: job.Location ? toSingleLine(job.Location, 80) : null,
-    workMode: readWorkMode(job) ? toSingleLine(readWorkMode(job), 20) : null,
-    type: readOpportunityType(job),
+    ...toFactFields(readJobFacts(job)),
     postedOn: toIsoDate(job.PostedDate),
     url: buildJobUrl(job._id),
   };
@@ -40,10 +47,9 @@ function toJobItem(job) {
 const toSearchText = (keywords) => keywords?.replace(/["-]/g, ' ').replace(/\s+/g, ' ').trim() || null;
 
 /** One page of open jobs, best match first when there are keywords, else newest. */
-export async function searchJobs({ keywords, countryCode, city, workMode, isEntryLevelOnly, page, limit }) {
-  const boardQuery = buildJobSearchQuery({ searchText: toSearchText(keywords), city, workMode, isEntryLevelOnly });
-  const query = countryCode ? { $and: [boardQuery, buildCountryClause(countryCode)] } : boardQuery;
-  const isTextSearch = hasTextSearch(boardQuery);
+export async function searchJobs({ keywords, page, limit, ...filters }) {
+  const query = buildJobSearchQuery({ ...filters, searchText: toSearchText(keywords) });
+  const isTextSearch = hasTextSearch(query);
   const relevance = { relevance: { $meta: 'textScore' } };
   // One extra row says whether there is a next page, without counting them all.
   const jobs = await (await col('jobs'))
@@ -56,14 +62,22 @@ export async function searchJobs({ keywords, countryCode, city, workMode, isEntr
   return { jobs: jobs.slice(0, limit).map(toJobItem), page, hasMore: jobs.length > limit };
 }
 
+/** Addresses the company published for applicants, each with the page it was read on. */
+async function listHiringEmails(companyName) {
+  const companyKey = companyName ? toCompanyKey(companyName) : null;
+  const profile = companyKey ? await getCompanyProfile(companyKey) : null;
+  return (profile?.hiringEmails ?? []).slice(0, MAXIMUM_HIRING_EMAILS).map(({ email, sourceUrl }) => ({ email, sourceUrl }));
+}
+
 /** One job. "Not stated" stays null, so an assistant does not report it as a no. */
 export async function readJob(jobId) {
   const job = await loadJobSummary(jobId);
   const isShortened = job.descriptionText.length > MAXIMUM_DESCRIPTION_LENGTH;
   return {
     id: job.id, title: toSingleLine(job.title), isOpen: job.isOpen, company: job.company, location: job.location,
-    countryCodes: job.facts.countryCodes, isRemote: job.facts.isRemote, isEntryLevel: job.facts.isEntryLevel,
-    offersVisa: job.facts.offersVisa, type: job.facts.opportunityType, closesOn: toIsoDate(job.facts.closesAt),
+    ...toFactFields(job.facts), isRemote: job.facts.isRemote,
+    visaQuote: job.facts.visaQuote, whoCanApplyQuote: job.facts.whoCanApplyQuote, entryLevelQuote: job.facts.entryLevelQuote,
+    hiringEmails: await listHiringEmails(job.company),
     skills: job.requiredSkills.slice(0, 20), minimumExperienceYears: job.minimumExperienceYears,
     education: job.requiredEducation,
     description: job.descriptionText.slice(0, MAXIMUM_DESCRIPTION_LENGTH), isDescriptionShortened: isShortened,

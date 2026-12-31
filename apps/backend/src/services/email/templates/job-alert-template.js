@@ -3,7 +3,9 @@
 
 import { buildUnsubscribeUrl, UNSUBSCRIBE_SCOPES } from '../unsubscribe-token-helpers.js';
 import { renderDigestHtml, renderDigestText } from './digest-email-layout-helpers.js';
-import { buildDigestFooter, buildWebsiteUrl, toJobItem, toSingleLine } from './job-item-helpers.js';
+import {
+  buildDigestFooter, buildWebsiteUrl, describeStatedFacts, toJobItem, toSingleLine,
+} from './job-item-helpers.js';
 
 const pluralJobs = (count) => `${count} new ${count === 1 ? 'job' : 'jobs'}`;
 
@@ -18,7 +20,7 @@ export function buildJobAlertEmail({ alert, jobs, totalNewCount }) {
     introText: totalCount > shownCount
       ? `The newest ${shownCount} are below. The rest are on JobMesh.`
       : 'You have not been sent any of these before.',
-    sections: [{ title: null, items: jobs.map((job) => toJobItem(job)) }],
+    sections: [{ title: null, items: jobs.map((job) => toJobItem(job, describeStatedFacts(job))) }],
     button: { label: 'See all jobs', url: buildWebsiteUrl('/jobs') },
     ...buildDigestFooter({
       userId: alert.userId,

@@ -5,7 +5,9 @@
 import { DateTime } from 'luxon';
 import { buildUnsubscribeUrl, UNSUBSCRIBE_SCOPES } from '../unsubscribe-token-helpers.js';
 import { renderDigestHtml, renderDigestText } from './digest-email-layout-helpers.js';
-import { buildDigestFooter, buildJobUrl, buildWebsiteUrl, toJobItem, toSingleLine } from './job-item-helpers.js';
+import {
+  buildDigestFooter, buildJobUrl, buildWebsiteUrl, formatClosingDay, toJobItem, toSingleLine,
+} from './job-item-helpers.js';
 
 const formatDay = (date, timezoneId) => DateTime.fromJSDate(new Date(date), { zone: timezoneId }).toFormat('cccc, d LLLL');
 
@@ -31,7 +33,7 @@ export function buildReminderEmail({ userId, timezoneId, closingJobs, followUps 
     sections: [
       {
         title: 'Closing soon',
-        items: closingJobs.map(({ job, closesAt }) => toJobItem(job, `Closes ${formatDay(closesAt, timezoneId)}`)),
+        items: closingJobs.map(({ job, closesAt }) => toJobItem(job, `Last day to apply: ${formatClosingDay(closesAt)}`)),
       },
       {
         title: 'Follow up',

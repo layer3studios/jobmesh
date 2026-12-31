@@ -9,6 +9,8 @@ import {
   dropSeekerCollections, insertSeeker, insertJob, cookieFor, buildSeekerApp,
 } from '../_helpers/seeker-fixtures.js';
 import { col } from '../../src/Db/connection.js';
+import { saveHiringEmails } from '../../src/models/explore/hiring-email-model.js';
+import { clearCompanyProfileCache } from '../../src/services/explore/company-profile-service.js';
 import careerRouter from '../../src/api/seeker/seeker-career-routes.js';
 import { ensureSeekerFeatureIndexes } from '../../src/models/seeker/seeker-feature-indexes.js';
 import { readAiTask } from '../../src/services/seeker/ai/ai-task-service.js';
@@ -25,7 +27,7 @@ const PROFILE = {
   projects: [{ name: 'Shop', description: 'A small shop with a cart', technologies: ['React'] }],
   education: [{ degree: 'B.Tech', field: 'CSE', institution: 'NIT Trichy' }],
 };
-const COLLECTIONS = ['seeker_ai_tasks', 'seeker_daily_usage', 'consents'];
+const COLLECTIONS = ['hiring_emails', 'seeker_ai_tasks', 'seeker_daily_usage', 'consents'];
 const AI_ON = { isAiAvailable: () => true, dailyLimit: 3 };
 const app = buildSeekerApp('/career', careerRouter);
 const later = (minutes) => new Date(Date.now() + minutes * 60_000);
@@ -158,10 +160,21 @@ test('a cold email opens in Gmail or the mail app, filled in', async () => {
 test('only a published or typed address is used, and ten emails a day', async () => {
   const none = await createColdEmailDraft(userId, { companyName: 'Acme' }, AI_ON);
   assert.deepEqual([none.to, none.recipientSource], [null, null]);
-  await insertJob({ hiringEmail: 'jobs@acme.test' });
-  assert.equal((await createColdEmailDraft(userId, { companyName: 'Acme' }, AI_ON)).recipientSource, 'published');
+  const posting = 'https://boards.test/acme/2';
+  const published = { companyKey: 'acme', companyName: 'Acme', quote: 'Send your CV to us', sourceType: 'job-post' };
+  await saveHiringEmails([
+    { ...published, email: 'careers@acme.test', sourceUrl: 'https://boards.test/acme/1' },
+    { ...published, email: 'interns@acme.test', sourceUrl: posting },
+  ]);
+  const internship = await insertJob({ companyKey: 'acme', ApplicationURL: posting });
+  clearCompanyProfileCache();
+  const toCompany = await createColdEmailDraft(userId, { companyName: 'ACME' }, AI_ON);
+  assert.deepEqual([toCompany.to, toCompany.recipientSource], ['careers@acme.test', 'published']);
+  assert.equal(toCompany.publishedContact.sourceUrl, 'https://boards.test/acme/1');
+  const toPosting = await createColdEmailDraft(userId, { jobId: String(internship._id) }, AI_ON);
+  assert.equal(toPosting.to, 'interns@acme.test', 'the address on this very posting comes first');
   await assert.rejects(createColdEmailDraft(userId, { companyName: 'Acme', recipientEmail: 'a@b.co,c@d.co' }, AI_ON), { code: 'INVALID_RECIPIENT' });
-  for (let count = 0; count < 8; count += 1) await createColdEmailDraft(userId, { companyName: 'Acme' }, AI_ON);
+  for (let count = 0; count < 7; count += 1) await createColdEmailDraft(userId, { companyName: 'Acme' }, AI_ON);
   await assert.rejects(createColdEmailDraft(userId, { companyName: 'Acme' }, AI_ON), { code: 'COLD_EMAIL_LIMIT_REACHED' });
 });
 

@@ -8,6 +8,7 @@ import jwt from 'jsonwebtoken';
 import { ObjectId } from 'mongodb';
 
 import { dropCollections } from './test-db.js';
+import { readJobFacts } from '../../src/core/jobFacts/index.js';
 import { col } from '../../src/Db/connection.js';
 import { JWT_SECRET } from '../../src/env.js';
 import { errorHandler } from '../../src/middleware/error-handler-middleware.js';
@@ -32,13 +33,15 @@ export async function insertSeeker(fields = {}) {
   return user;
 }
 
+/** A job as the scraper stores it: with the facts read from its own text. */
 export async function insertJob(fields = {}) {
   const job = {
     _id: new ObjectId(), JobTitle: 'React Developer', Company: 'Acme', Location: 'Pune, India', Status: 'active',
     autoTags: { techStack: ['React'] }, createdAt: new Date(), ...fields,
   };
-  await (await col('jobs')).insertOne(job);
-  return job;
+  const stored = { ...job, ...readJobFacts(job), ...fields };
+  await (await col('jobs')).insertOne(stored);
+  return stored;
 }
 
 export const cookieFor = (user) => `tj_token=${jwt.sign({ userId: user._id.toString(), email: user.email }, JWT_SECRET)}`;

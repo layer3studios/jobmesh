@@ -1,19 +1,16 @@
 // FILE: src/services/seeker/alerts/alert-job-matcher-service.js
-// Finds the recent jobs one saved search matches. Mongo narrows the field with the
-// same query the job board uses; the exact rules then run here, because the board's
-// text search matches ANY word ("software engineer" also finds "sales engineer"),
-// which is fine for a ranked page and wrong for an email.
+// Finds the recent jobs one saved search matches, with the same query the job board
+// uses. Only the keywords are checked again here, because the board's text search
+// matches ANY word ("software engineer" also finds "sales engineer"), which is fine for
+// a ranked page and wrong for an email.
 
 import { col } from '../../../Db/connection.js';
-import {
-  JOB_FACTS_PROJECTION, buildCountryClause, buildJobSearchQuery, readJobCountryCodes, readOpportunityType,
-} from '../../shared/job-facts-adapter.js';
+import { JOB_FACTS_PROJECTION, buildJobSearchQuery } from '../../shared/job-facts-adapter.js';
 
 /** A job older than this is never "new", which also bounds the sent-jobs ledger. */
 export const NEW_JOB_WINDOW_DAYS = 14;
 const MAXIMUM_CANDIDATES = 500;
 const DAY_MILLISECONDS = 86_400_000;
-const PLAIN_JOB_TYPE = 'job';
 
 export const ALERT_JOB_PROJECTION = Object.freeze({
   ...JOB_FACTS_PROJECTION,
@@ -43,21 +40,6 @@ export function buildKeywordMatcher(keywords) {
   };
 }
 
-/** The rules Mongo cannot apply on its own. */
-export function buildJobMatcher(criteria) {
-  const matchesKeywords = buildKeywordMatcher(criteria.keywords);
-  return (job) => {
-    if (!matchesKeywords(job)) return false;
-    if (criteria.countryCode && !readJobCountryCodes(job).includes(criteria.countryCode)) return false;
-    if (criteria.opportunityType) {
-      // Older jobs carry no type; an ordinary job is what an untyped one is.
-      const opportunityType = readOpportunityType(job) ?? PLAIN_JOB_TYPE;
-      if (opportunityType !== criteria.opportunityType) return false;
-    }
-    return true;
-  };
-}
-
 /** Quotes and minus signs are operators in Mongo text search; users mean them literally. */
 const toSearchText = (keywords) => keywords?.replace(/["\-,]/g, ' ').replace(/\s+/g, ' ').trim() || null;
 
@@ -66,12 +48,10 @@ export async function findNewJobsForCriteria(criteria, { now = new Date(), limit
   const jobs = await col('jobs');
   const boardQuery = buildJobSearchQuery({ ...criteria, searchText: toSearchText(criteria.keywords) });
   const firstSeenAfter = new Date(now.getTime() - NEW_JOB_WINDOW_DAYS * DAY_MILLISECONDS);
-  const clauses = [{ createdAt: { $gte: firstSeenAfter } }, boardQuery];
-  if (criteria.countryCode) clauses.push(buildCountryClause(criteria.countryCode));
   const candidates = await jobs
-    .find({ $and: clauses }, { projection: ALERT_JOB_PROJECTION })
+    .find({ $and: [{ createdAt: { $gte: firstSeenAfter } }, boardQuery] }, { projection: ALERT_JOB_PROJECTION })
     .sort({ createdAt: -1, _id: -1 })
     .limit(limit)
     .toArray();
-  return candidates.filter(buildJobMatcher(criteria));
+  return candidates.filter(buildKeywordMatcher(criteria.keywords));
 }

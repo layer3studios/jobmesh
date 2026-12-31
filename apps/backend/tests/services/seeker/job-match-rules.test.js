@@ -33,6 +33,9 @@ test('country and visa: blocked only when the job itself says so', () => {
   assert.equal(statusOf({ countryCode: 'DE', visaSponsorship: 'yes' }).visa, 'ok');
   assert.equal(statusOf({ countryCode: 'US', applyScope: 'countries', applyCountryCodes: ['US'] }).country, 'blocked');
   assert.equal(statusOf({ countryCode: 'US', applyScope: 'worldwide' }).country, 'ok');
+  assert.equal(statusOf({ countryCode: 'US', applyScope: 'worldwide' }).visa, 'check', 'anyone may apply, but the job is in the US');
+  assert.equal(statusOf({ countryCode: 'US', applyScope: 'worldwide', workMode: 'remote' }).visa, 'ok');
+  assert.equal(statusOf({ countryCode: 'DE', visaSponsorship: 'unknown' }).visa, 'check');
   assert.equal(statusOf({ Location: 'Remote' }).country, 'unknown');
   assert.equal(statusOf({ countryCode: 'DE' }, []).country, 'check');
 });
@@ -45,6 +48,10 @@ test('experience: far short is blocked, one year short is worth a look', () => {
   assert.equal(years('We have served banks for 30 years. Bring experience.'), 'unknown');
   assert.equal(years('A friendly team'), 'unknown');
   assert.equal(statusOf({ parsedRequirements: { min_experience_years: 3 } }).experience, 'blocked');
+  assert.equal(statusOf({ entryLevel: 'yes' }).experience, 'ok');
+  assert.equal(statusOf({ entryLevel: 'no' }).experience, 'check');
+  assert.equal(statusOf({ entryLevel: 'no' }, ['IN'], { ...PROFILE, totalExperienceYears: 6 }).experience, 'unknown');
+  assert.equal(statusOf({ entryLevel: 'unknown', isEntryLevel: true }).experience, 'unknown');
 });
 
 test('degree: the lowest accepted degree counts, and "or equivalent" is not a block', () => {
