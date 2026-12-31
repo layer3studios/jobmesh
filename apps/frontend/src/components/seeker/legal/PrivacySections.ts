@@ -51,7 +51,8 @@ We do not sell your data, and we do not share it with advertisers or anyone else
     title: '6. How long we keep it',
     body: `• Applications: kept for the retention period set by the employer you applied to.
 • Profile: kept until you delete it or your account.
-• Audit log (records of consent and rights requests): kept 7 years, as required for compliance.`,
+• Account you ask us to delete: we wait 7 days, so you can change your mind, and then delete it. Emails stop at once.
+• Audit log (records of consent and rights requests): kept 2 years, then deleted.`,
   },
   {
     title: '7. Your rights',

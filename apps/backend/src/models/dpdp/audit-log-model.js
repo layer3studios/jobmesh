@@ -34,10 +34,9 @@ export async function ensureAuditLogIndexes() {
   // compatible: entries are immutable FOR AS LONG AS THEY ARE KEPT.
   //
   // But it does mean deletion now happens without an application code path, so
-  // the window is the compliance decision. Two years is the assumption here; if
-  // DPDP evidence for this deployment must outlive that, raise
-  // AUDIT_LOG_TTL_SECONDS or drop this index, because once an entry expires there
-  // is no second copy to recover it from.
+  // the window is the compliance decision. Two years was decided on 2026-12-31, and
+  // the privacy notice says so: change both together. Once an entry expires there is
+  // no second copy to recover it from.
   await collection.createIndex(
     { createdAt: 1 },
     { name: 'audit_log_ttl', expireAfterSeconds: AUDIT_LOG_TTL_SECONDS },
