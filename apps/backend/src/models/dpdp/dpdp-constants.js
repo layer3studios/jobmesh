@@ -25,6 +25,7 @@ export const RIGHTS_REQUEST_TYPES = Object.freeze({
 export const RIGHTS_REQUEST_STATUSES = Object.freeze({
   SUBMITTED: 'submitted', IN_PROGRESS: 'in_progress',
   FULFILLED: 'fulfilled', REJECTED: 'rejected',
+  CANCELLED: 'cancelled', // by the person, during the waiting period of an erasure
 });
 
 export const AUDIT_EVENTS = Object.freeze({
@@ -38,6 +39,7 @@ export const AUDIT_EVENTS = Object.freeze({
   // notes and request metadata were stripped. Distinct from DATA_DELETED, which
   // covers ordinary retention sweeps rather than a Data Principal's request.
   ERASURE_COMPLETED: 'erasure_completed',
+  ERASURE_CANCELLED: 'erasure_cancelled',
   // Interview scheduling is a distinct processing activity on candidate
   // personal data (name, email, availability) and must leave an audit trail.
   INTERVIEW_PROPOSED: 'interview_proposed',

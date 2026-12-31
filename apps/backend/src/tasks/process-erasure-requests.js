@@ -20,19 +20,20 @@ import { fulfillErasureRequest } from '../services/dpdp/erasure-service.js';
 /**
  * Process open erasure requests.
  *
- * By default this drains the WHOLE open queue rather than only requests past their
- * 90-day dueBy. The SLA is a deadline, not a waiting period — holding someone's data
- * for 89 more days because we are allowed to is not a thing this task should do.
+ * Requests still in their 7-day waiting period are left alone: the person can cancel
+ * until then. After it, this drains the WHOLE queue rather than only requests past their
+ * 90-day dueBy, which is a deadline and not a reason to hold the data any longer.
  * Pass { onlyOverdue: true } to restrict it to the ones actually at the wall.
  */
 export async function processErasureRequests({ onlyOverdue = false, now = new Date() } = {}) {
   const requests = await listOpenRightsRequests({
     types: [RIGHTS_REQUEST_TYPES.ERASURE],
     dueBefore: onlyOverdue ? now : undefined,
+    readyAt: now,
   });
 
   if (requests.length === 0) {
-    console.log('[erasure] No open erasure requests');
+    console.log('[erasure] No erasure requests are ready');
     return { processed: 0, failed: 0, summaries: [] };
   }
 
@@ -40,7 +41,7 @@ export async function processErasureRequests({ onlyOverdue = false, now = new Da
   let failed = 0;
   for (const request of requests) {
     try {
-      const summary = await fulfillErasureRequest(request._id, { actor: { type: 'system', id: null } });
+      const summary = await fulfillErasureRequest(request._id, { actor: { type: 'system', id: null }, now });
       summaries.push(summary);
       console.log(
         `[erasure] Fulfilled ${summary.rightsRequestId}: `

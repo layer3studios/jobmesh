@@ -30,17 +30,24 @@ router.get('/rights-requests', asyncHandler(async (req, res) => {
 
 // POST /api/admin/dpdp/rights-requests/:id/fulfil — erase one Data Principal.
 // 404 when the id is unknown, 400 when the request is not an erasure request; an
-// already-fulfilled request answers 200 with alreadyFulfilled: true.
+// already-fulfilled request answers 200 with alreadyFulfilled: true. While the person can
+// still cancel it is a 409 (ERASURE_WAITING_PERIOD) unless the body says
+// { "isWaitingPeriodSkipped": true }: only a real true counts as the confirmation.
 router.post('/rights-requests/:id/fulfil', asyncHandler(async (req, res) => {
-  const result = await fulfillErasureRequest(req.params.id, { actor: adminActor(req) });
+  const result = await fulfillErasureRequest(req.params.id, {
+    actor: adminActor(req), isWaitingPeriodSkipped: req.body?.isWaitingPeriodSkipped === true,
+  });
   res.json({ result });
 }));
 
 // POST /api/admin/dpdp/rights-requests/fulfil-all — drain the open erasure queue.
 // Per-request failures are reported, never thrown: one bad row must not strand the
-// rest of a queue that is running against a statutory deadline.
+// rest of a queue that is running against a statutory deadline. Requests in their waiting
+// period are never part of this, only counted: those are confirmed one at a time.
 router.post('/rights-requests/fulfil-all', asyncHandler(async (req, res) => {
-  const pending = await listOpenRightsRequests({ types: [RIGHTS_REQUEST_TYPES.ERASURE] });
+  const types = [RIGHTS_REQUEST_TYPES.ERASURE];
+  const pending = await listOpenRightsRequests({ types, readyAt: new Date() });
+  const waitingCount = (await listOpenRightsRequests({ types })).length - pending.length;
   const succeeded = [];
   const failed = [];
   for (const request of pending) {
@@ -50,7 +57,7 @@ router.post('/rights-requests/fulfil-all', asyncHandler(async (req, res) => {
       failed.push({ id: request._id.toString(), message: error.message });
     }
   }
-  res.json({ total: pending.length, successCount: succeeded.length, succeeded, failed });
+  res.json({ total: pending.length, successCount: succeeded.length, waitingCount, succeeded, failed });
 }));
 
 export default router;

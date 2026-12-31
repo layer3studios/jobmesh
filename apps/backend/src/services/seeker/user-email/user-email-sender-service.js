@@ -5,6 +5,7 @@
 // limit). When the provider never answered, the email may be on its way, so it is
 // closed as "unknown" and never sent again.
 
+import { findOpenErasureRequest } from '../../../models/dpdp/rights-request-model.js';
 import { ALERT_EMAIL_FROM_ADDRESS, USER_EMAIL_DAILY_CAP } from '../../../env-email.js';
 import {
   claimNextUserEmail, finishUserEmail, requeueUserEmail, USER_EMAIL_STATUSES,
@@ -28,6 +29,12 @@ function startOfNextUtcDay(now) {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 }
 
+/** Nothing is switched off, and its jobs may be sent later: the person may still cancel. */
+async function skipForErasure(email, now) {
+  await finishUserEmail(email._id, USER_EMAIL_STATUSES.SKIPPED, { errorCode: EMAIL_ERROR_CODES.ERASURE_PENDING }, now);
+  await releaseEmailItems(email._id);
+}
+
 /** Act on a send that did not succeed. Returns true when the sweep should stop. */
 async function handleFailure(email, code, now) {
   if (code === EMAIL_ERROR_CODES.DELIVERY_UNKNOWN) {
@@ -40,6 +47,10 @@ async function handleFailure(email, code, now) {
   if (PROVIDER_OFF_CODES.has(code)) {
     await requeueUserEmail(email._id, { sendAfter: now, errorCode: code, shouldCountAttempt: false }, now);
     return true;
+  }
+  if (code === EMAIL_ERROR_CODES.ERASURE_PENDING) {
+    await skipForErasure(email, now);
+    return false;
   }
   if (code === EMAIL_ERROR_CODES.RECIPIENT_SUPPRESSED || code === EMAIL_ERROR_CODES.INVALID_RECIPIENT) {
     await finishUserEmail(email._id, USER_EMAIL_STATUSES.SKIPPED, { errorCode: code }, now);
@@ -59,6 +70,11 @@ async function handleFailure(email, code, now) {
 
 /** Send one claimed email. Returns { isSent, shouldStop }. */
 async function sendClaimedEmail(email, { sendEmail, dailyCap, now }) {
+  // Checked at the last moment, so an email queued before the request is stopped too.
+  if (await findOpenErasureRequest(email.userId)) {
+    await skipForErasure(email, now);
+    return { isSent: false, shouldStop: false };
+  }
   const content = await buildUserEmailContent(email);
   if (!content) {
     await finishUserEmail(email._id, USER_EMAIL_STATUSES.SKIPPED, { errorCode: 'NOTHING_TO_SEND' }, now);

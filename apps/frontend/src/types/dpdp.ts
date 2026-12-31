@@ -10,7 +10,7 @@ export type ConsentPurpose =
 
 export type ConsentMethod = 'checkbox' | 'signup' | 'application' | 'admin';
 export type RightsRequestType = 'access' | 'correction' | 'erasure' | 'grievance';
-export type RightsRequestStatus = 'submitted' | 'in_progress' | 'fulfilled' | 'rejected';
+export type RightsRequestStatus = 'submitted' | 'in_progress' | 'fulfilled' | 'rejected' | 'cancelled';
 
 export interface Consent {
   id: string;
@@ -33,6 +33,9 @@ export interface RightsRequest {
   submittedAt: string;
   dueBy: string;
   fulfilledAt: string | null;
+  /** Erasure only: until then the person can cancel and nothing is deleted. */
+  cancellableUntil: string | null;
+  cancelledAt: string | null;
   createdAt: string;
 }
 

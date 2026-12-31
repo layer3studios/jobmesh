@@ -10,6 +10,9 @@ export const EMAIL_ERROR_CODES = Object.freeze({
   RATE_LIMITED: 'RATE_LIMITED',
   // The address bounced for good or complained. Never retry.
   RECIPIENT_SUPPRESSED: 'RECIPIENT_SUPPRESSED',
+  // The person asked us to delete their account. They may still cancel, so this is not
+  // a reason to switch their alerts off.
+  ERASURE_PENDING: 'ERASURE_PENDING',
   // The provider never answered, so the email may have gone out. Never retry
   // unless the provider supports idempotency keys.
   DELIVERY_UNKNOWN: 'DELIVERY_UNKNOWN',

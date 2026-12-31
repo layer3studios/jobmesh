@@ -13,7 +13,7 @@
 
 import { HttpError } from '../../middleware/error-handler-middleware.js';
 import {
-  anonymizeRightsRequestsForUser, findRightsRequestById, markRightsRequestStatus,
+  anonymizeRightsRequestsForUser, findRightsRequestById, getErasureWaitEnd, markRightsRequestStatus, startErasureRequest,
 } from '../../models/dpdp/rights-request-model.js';
 import { AUDIT_EVENTS, RIGHTS_REQUEST_TYPES, RIGHTS_REQUEST_STATUSES } from '../../models/dpdp/dpdp-constants.js';
 import { findContactsByEmailAcrossCompanies } from '../../models/public/contact-model.js';
@@ -43,8 +43,13 @@ function totalise(results) {
  * A request with NO matching contact still completes. The Data Principal asked us to
  * erase them and there is nothing of them to erase — leaving the request open would
  * misreport an unmet obligation as outstanding forever.
+ *
+ * THE WAITING PERIOD IS ENFORCED HERE, so no caller can forget it. Only an admin who
+ * confirms it (isWaitingPeriodSkipped) can erase someone who may still cancel.
  */
-export async function fulfillErasureRequest(rightsRequestId, { actor } = {}) {
+export async function fulfillErasureRequest(rightsRequestId, {
+  actor, isWaitingPeriodSkipped = false, now = new Date(),
+} = {}) {
   const request = await findRightsRequestById(rightsRequestId);
   if (!request) throw new HttpError(404, 'Rights request not found', 'RIGHTS_REQUEST_NOT_FOUND');
   if (request.requestType !== RIGHTS_REQUEST_TYPES.ERASURE) {
@@ -53,6 +58,18 @@ export async function fulfillErasureRequest(rightsRequestId, { actor } = {}) {
   if (!OPEN_STATUSES.includes(request.status)) {
     return { rightsRequestId: request._id.toString(), alreadyFulfilled: true, contactAnonymized: false };
   }
+
+  const waitEndsAt = getErasureWaitEnd(request);
+  // Written so that a missing date counts as waiting: it must never delete anyone.
+  const isStillWaiting = request.status === RIGHTS_REQUEST_STATUSES.SUBMITTED && !(waitEndsAt <= now);
+  if (isStillWaiting && !(isWaitingPeriodSkipped && actor?.type === 'admin')) {
+    const error = new HttpError(409, `This person can still cancel until ${waitEndsAt.toISOString()}. Confirm to delete now.`,
+      'ERASURE_WAITING_PERIOD');
+    error.details = { cancellableUntil: waitEndsAt };
+    throw error;
+  }
+  // Null when the person cancelled a moment ago.
+  if (!(await startErasureRequest(request._id))) throw new HttpError(409, 'This request was just cancelled', 'ERASURE_CANCELLED');
 
   const erasureActor = actor ?? { type: 'system', id: null };
   // The account's address may have changed since the request was made: erase under both.
@@ -73,7 +90,7 @@ export async function fulfillErasureRequest(rightsRequestId, { actor } = {}) {
   await appendAudit({
     event: AUDIT_EVENTS.ERASURE_COMPLETED, actorType: erasureActor.type, actorId: erasureActor.id,
     targetType: 'seeker', targetId: request.userId,
-    metadata: { accountDeleted, seekerRecordsDeleted, openGrievancesKept },
+    metadata: { accountDeleted, seekerRecordsDeleted, openGrievancesKept, isWaitingPeriodSkipped: isStillWaiting },
   });
   await markRightsRequestStatus(request._id, RIGHTS_REQUEST_STATUSES.FULFILLED, {
     fulfilledByAdminId: actor?.type === 'admin' ? actor.id : null,

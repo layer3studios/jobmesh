@@ -41,7 +41,8 @@ after(async () => { await dropSeekerCollections(...COLLECTIONS); await closeTest
 const insert = async (name, row) => (await (await col(name)).insertOne(row)).insertedId;
 const insertRequest = (userId, fields) => insert('rights_requests', {
   userId, requestType: 'erasure', contactEmail: EMAIL, description: `I am ${MARKER}`, status: 'submitted',
-  submittedAt: new Date(), dueBy: new Date(Date.now() + 90 * 86_400_000), ...fields,
+  submittedAt: new Date(Date.now() - 8 * 86_400_000), // the 7 days to cancel are over
+  dueBy: new Date(Date.now() + 82 * 86_400_000), ...fields,
 });
 
 /** One person with something in every collection. */

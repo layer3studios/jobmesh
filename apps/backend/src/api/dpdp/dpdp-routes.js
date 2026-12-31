@@ -14,7 +14,7 @@ import {
   recordConsent, withdrawConsent, listConsents,
 } from '../../services/dpdp/consent-service.js';
 import {
-  submitRightsRequest, listRightsRequests,
+  cancelErasure, submitRightsRequest, listRightsRequests,
 } from '../../services/dpdp/rights-request-service.js';
 import { buildSeekerDataExport } from '../../services/dpdp/seeker-data-service.js';
 
@@ -74,14 +74,21 @@ router.get('/rights-requests', requireSeeker, asyncHandler(async (req, res) => {
   res.json({ requests });
 }));
 
-// POST /rights-requests — submit a rights request.
+// POST /rights-requests — submit a rights request. Asking for erasure while one is
+// already open answers 200 with that one, and does not restart its waiting period.
 router.post('/rights-requests', requireSeeker, asyncHandler(async (req, res) => {
   const { requestType, description } = req.body || {};
-  const request = await submitRightsRequest({
+  const { request, isNew } = await submitRightsRequest({
     userId: req.user.userId, contactEmail: req.user.email,
     requestType, description, ...evidence(req),
   });
-  res.status(201).json({ request });
+  res.status(isNew ? 201 : 200).json({ request });
+}));
+
+// POST /rights-requests/:id/cancel — keep the account, during the 7 days after asking.
+router.post('/rights-requests/:id/cancel', requireSeeker, asyncHandler(async (req, res) => {
+  const request = await cancelErasure({ requestId: req.params.id, userId: req.user.userId, ...evidence(req) });
+  res.json({ request });
 }));
 
 export default router;

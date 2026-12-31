@@ -30,7 +30,8 @@ async function reset() {
 }
 
 test('submitRightsRequest happy path sets dueBy and appends an audit entry', async () => {
-  const request = await submitRightsRequest(payload());
+  const { request, isNew } = await submitRightsRequest(payload());
+  assert.equal(isNew, true);
   assert.equal(request.status, 'submitted');
   assert.ok(request.dueBy.getTime() > request.submittedAt.getTime());
   const audits = await listAuditByEvent('rights_request_submitted');

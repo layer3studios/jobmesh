@@ -9,6 +9,17 @@ import { RIGHTS_REQUEST_STATUSES, RIGHTS_REQUEST_TYPES } from './dpdp-constants.
 
 const rightsCol = () => col('rights_requests');
 
+const OPEN_STATUSES = Object.freeze([RIGHTS_REQUEST_STATUSES.SUBMITTED, RIGHTS_REQUEST_STATUSES.IN_PROGRESS]);
+
+/** An erasure waits this long, so the person can change their mind. */
+export const ERASURE_WAITING_DAYS = 7;
+const ERASURE_WAITING_MILLISECONDS = ERASURE_WAITING_DAYS * 86_400_000;
+
+/** When an erasure request may be carried out. Counted from the request, so older rows have one too. */
+export const getErasureWaitEnd = (request) => new Date(new Date(request.submittedAt).getTime() + ERASURE_WAITING_MILLISECONDS);
+/** Requests made at or before this moment have waited long enough. */
+const getLatestReadyDate = (now) => new Date(now.getTime() - ERASURE_WAITING_MILLISECONDS);
+
 function toOid(id) {
   if (id instanceof ObjectId) return id;
   if (typeof id === 'string' && ObjectId.isValid(id)) return new ObjectId(id);
@@ -63,13 +74,69 @@ export async function findRightsRequestById(rid) {
 /**
  * Requests still awaiting fulfilment, oldest-due first — the ops queue this model's
  * rights_ops_queue index exists for. `types` narrows to e.g. erasure only.
+ * `readyAt` leaves out requests still in their waiting period at that moment; one that
+ * was already started is always ready, so a run that stopped halfway is finished.
  */
-export async function listOpenRightsRequests({ types, dueBefore, limit = 200 } = {}) {
-  const query = { status: { $in: ['submitted', 'in_progress'] } };
+export async function listOpenRightsRequests({ types, dueBefore, readyAt, limit = 200 } = {}) {
+  const query = { status: { $in: OPEN_STATUSES } };
+  if (readyAt instanceof Date) {
+    query.$or = [{ submittedAt: { $lte: getLatestReadyDate(readyAt) } }, { status: RIGHTS_REQUEST_STATUSES.IN_PROGRESS }];
+  }
   if (Array.isArray(types) && types.length > 0) query.requestType = { $in: types };
   if (dueBefore instanceof Date) query.dueBy = { $lte: dueBefore };
   const collection = await rightsCol();
   return collection.find(query).sort({ dueBy: 1 }).limit(limit).toArray();
+}
+
+/** The person's open erasure request, or null. */
+export async function findOpenErasureRequest(userId) {
+  const oid = toOid(userId);
+  if (!oid) return null;
+  return (await rightsCol()).findOne({
+    userId: oid, requestType: RIGHTS_REQUEST_TYPES.ERASURE, status: { $in: OPEN_STATUSES },
+  }, { sort: { submittedAt: 1 } });
+}
+
+/** True while an erasure is open for this address, whichever way it is written. */
+export async function hasOpenErasureForEmail(emailAddress) {
+  const address = String(emailAddress ?? '').trim().toLowerCase();
+  const user = await (await col('users')).findOne({ email: address }, { projection: { _id: 1 } });
+  const request = await (await rightsCol()).findOne({
+    status: { $in: OPEN_STATUSES }, // the indexed part; only a few requests are ever open
+    requestType: RIGHTS_REQUEST_TYPES.ERASURE,
+    $or: [
+      { $expr: { $eq: [{ $toLower: '$contactEmail' }, address] } },
+      ...(user ? [{ userId: user._id }] : []),
+    ],
+  }, { projection: { _id: 1 } });
+  return Boolean(request);
+}
+
+/**
+ * Take an erasure for processing. From here on it cannot be cancelled: both this and
+ * cancelErasureRequests change the status in one step, so only one of them can win.
+ */
+export async function startErasureRequest(rid) {
+  return (await rightsCol()).findOneAndUpdate(
+    { _id: toOid(rid), status: { $in: OPEN_STATUSES } },
+    { $set: { status: RIGHTS_REQUEST_STATUSES.IN_PROGRESS, updatedAt: new Date() } },
+    { returnDocument: 'after' },
+  );
+}
+
+/**
+ * Cancel this erasure if it still waits, and any other the person has waiting: "keep my
+ * account" must not be undone by a second request. Returns the request, or null.
+ */
+export async function cancelErasureRequests(rid, userId, now = new Date()) {
+  const collection = await rightsCol();
+  const ofPerson = { userId: toOid(userId), requestType: RIGHTS_REQUEST_TYPES.ERASURE, status: RIGHTS_REQUEST_STATUSES.SUBMITTED };
+  const change = { $set: { status: RIGHTS_REQUEST_STATUSES.CANCELLED, cancelledAt: now, updatedAt: now } };
+  const cancelled = await collection.findOneAndUpdate(
+    { ...ofPerson, _id: toOid(rid), submittedAt: { $gt: getLatestReadyDate(now) } }, change, { returnDocument: 'after' },
+  );
+  if (cancelled) await collection.updateMany(ofPerson, change);
+  return cancelled;
 }
 
 /** Move a request to a terminal status. Stamps fulfilledAt when fulfilling. */
@@ -93,7 +160,7 @@ export async function markRightsRequestStatus(rid, status, { fulfilledByAdminId,
  */
 export async function anonymizeRightsRequestsForUser(userId, erasureRequestId, now = new Date()) {
   const collection = await rightsCol();
-  const isOpen = { status: { $in: [RIGHTS_REQUEST_STATUSES.SUBMITTED, RIGHTS_REQUEST_STATUSES.IN_PROGRESS] } };
+  const isOpen = { status: { $in: OPEN_STATUSES } };
   const openGrievance = { ...isOpen, requestType: RIGHTS_REQUEST_TYPES.GRIEVANCE };
   const userOid = toOid(userId);
   const ofPerson = userOid ? { userId: userOid } : { _id: toOid(erasureRequestId) };
@@ -120,6 +187,9 @@ export function toPublicRightsRequest(reqDoc) {
     submittedAt: reqDoc.submittedAt,
     dueBy: reqDoc.dueBy,
     fulfilledAt: reqDoc.fulfilledAt ?? null,
+    // Erasure only: until then the person can cancel, and nothing is deleted.
+    cancellableUntil: reqDoc.requestType === RIGHTS_REQUEST_TYPES.ERASURE ? getErasureWaitEnd(reqDoc) : null,
+    cancelledAt: reqDoc.cancelledAt ?? null,
     createdAt: reqDoc.createdAt,
   };
 }

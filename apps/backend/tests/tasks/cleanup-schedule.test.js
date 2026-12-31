@@ -65,7 +65,10 @@ test('with default flags, deadlines run, erasure does not, and the connection st
     source: 'native', status: 'active', title: 'Engineer', autoCloseOnDeadline: true, applicationDeadline: new Date('2026-01-01'),
   });
   const requests = await col('rights_requests');
-  await requests.insertOne({ requestType: 'erasure', status: 'submitted', contactEmail: 'person@example.com', dueBy: new Date() });
+  await requests.insertOne({
+    requestType: 'erasure', status: 'submitted', contactEmail: 'person@example.com', dueBy: new Date(),
+    submittedAt: new Date(Date.now() - 8 * 86_400_000), // past the 7 days to cancel
+  });
 
   const handlers = scheduleCleanupTasks(recordingCron());
   for (const { name } of CLEANUP_TASKS) await handlers[name]();

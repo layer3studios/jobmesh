@@ -51,10 +51,10 @@ test('an erasure request removes my records and leaves other users alone', async
   const user = await insertSeekerWithData();
   const other = await insertSeekerWithData();
   await sweepDueAlerts({ now: new Date(Date.now() + 2 * 86_400_000) });
-  const { id } = await submitRightsRequest({
+  const { request: { id } } = await submitRightsRequest({
     userId: user._id.toString(), contactEmail: user.email, requestType: 'erasure', ipAddress: '1.2.3.4', userAgent: 'test',
   });
-  const summary = await fulfillErasureRequest(id);
+  const summary = await fulfillErasureRequest(id, { now: new Date(Date.now() + 7 * 86_400_000 + 1000) });
   assert.equal(summary.seekerRecordsDeleted, 3);
   for (const name of ['job_alerts', 'user_emails', 'user_email_items']) {
     const rows = await (await col(name)).find().toArray();

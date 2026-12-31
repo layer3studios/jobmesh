@@ -15,6 +15,7 @@ import { EMAIL_ERROR_CODES } from './email-constants.js';
 const CODE_BY_ERROR_NAME = Object.freeze({
   rate_limit_exceeded: EMAIL_ERROR_CODES.RATE_LIMITED,
   recipient_suppressed: EMAIL_ERROR_CODES.RECIPIENT_SUPPRESSED,
+  erasure_pending: EMAIL_ERROR_CODES.ERASURE_PENDING,
   delivery_unknown: EMAIL_ERROR_CODES.DELIVERY_UNKNOWN,
   // Resend already has this idempotency key: an earlier attempt got through.
   invalid_idempotent_request: EMAIL_ERROR_CODES.DELIVERY_UNKNOWN,

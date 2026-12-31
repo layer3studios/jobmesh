@@ -10,6 +10,7 @@ import {
   RIGHTS_REQUEST_TYPES, RIGHTS_REQUEST_STATUSES, AUDIT_EVENTS, isEnumValue,
 } from '../../models/dpdp/dpdp-constants.js';
 import {
+  cancelErasureRequests, findOpenErasureRequest, findRightsRequestById,
   insertRightsRequest, listRightsRequestsForUser, toPublicRightsRequest,
 } from '../../models/dpdp/rights-request-model.js';
 import { appendAudit } from './audit-log-service.js';
@@ -30,6 +31,12 @@ export async function submitRightsRequest(input) {
     throw new HttpError(400, 'Description is too long', 'INVALID_RIGHTS_REQUEST');
   }
 
+  // One erasure at a time: asking again does not restart the wait. isNew tells the caller.
+  if (requestType === RIGHTS_REQUEST_TYPES.ERASURE) {
+    const openRequest = await findOpenErasureRequest(userId);
+    if (openRequest) return { request: toPublicRightsRequest(openRequest), isNew: false };
+  }
+
   const submittedAt = new Date();
   const dueBy = new Date(submittedAt.getTime() + NINETY_DAYS_MS);
 
@@ -47,7 +54,25 @@ export async function submitRightsRequest(input) {
   // Intentional stand-in for the grievance-officer email (C5 / R5).
   console.warn(`[dpdp] New rights request ${requestType} from ${contactEmail} — notify ${DPDP_GRIEVANCE_OFFICER_EMAIL}`);
 
-  return toPublicRightsRequest(requestDoc);
+  return { request: toPublicRightsRequest(requestDoc), isNew: true };
+}
+
+/** Keep the account: only the person's own erasure, and only during its waiting period. */
+export async function cancelErasure({ requestId, userId, ipAddress, userAgent, now = new Date() }) {
+  const cancelled = await cancelErasureRequests(requestId, userId, now);
+  if (!cancelled) {
+    const request = await findRightsRequestById(requestId);
+    // Another person's request answers exactly like one that does not exist.
+    if (!request || String(request.userId) !== String(userId)) {
+      throw new HttpError(404, 'Request not found', 'RIGHTS_REQUEST_NOT_FOUND');
+    }
+    throw new HttpError(409, 'This request can no longer be cancelled', 'NOT_CANCELLABLE');
+  }
+  await appendAudit({
+    event: AUDIT_EVENTS.ERASURE_CANCELLED, actorType: 'seeker', actorId: userId,
+    targetType: 'rights_request', targetId: cancelled._id, ipAddress, userAgent,
+  });
+  return toPublicRightsRequest(cancelled);
 }
 
 export async function listRightsRequests(userId) {
