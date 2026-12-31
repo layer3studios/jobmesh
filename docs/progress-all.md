@@ -8,12 +8,12 @@ Work happens on `dev`. Only the test databases `jobmesh_all_test` and `jobmesh_s
 | 2. Users side reads the real job facts | done |
 | 3. 7-day deletion wait, old-request report, 2-year audit log | done |
 | 4a. The 15 known test failures | explained and fixed, see below |
-| 4b. Full backend suite (1,888 tests), type check, production build | all pass |
+| 4b. Backend suite (228 files, over 1,900 tests), type check, production build | all pass, run again after the last code change |
 | 4b. Frontend tests | 32 of 984 fail, the same 32 as before the join (old employer and layout tests) |
 | 4c. User walk, isolation, admin checks | pass, now permanent tests: `tests/api/{seeker-journey,user-isolation,route-access}.test.js` |
-| 4c. Real server scrape | running; first six sources read, server peak 660 MB |
+| 4c. Real server scrape | done twice: 5 companies per source, 8 sources, 10 countries |
 | 4d. Size test with 50,000 jobs | done, database dropped, results below |
-| 5. docs/api-all.md, docs/go-live.md, docs/run-local.md | written; run-local still to be tried as written |
+| 5. docs/api-all.md, docs/go-live.md, docs/run-local.md | done, run-local tried word for word |
 
 ## What changed when the halves were joined
 
@@ -64,3 +64,19 @@ It found a real problem, now fixed: late pages, counts and the list of company n
 seconds to minutes, because Mongo tried twelve indexes against each other. `job-index-choice.js` names
 the index now. Ranked text searches run one at a time (`job-text-ranking.js`), and a search that
 matches more than 5,000 jobs is shown newest first.
+
+## Scrape on the real server, schedules blocked
+
+- First run: 1,286 jobs from 8 sources, every board read in full. Workable has no company boards here:
+  it is searched by country, limited to one page per country for the test.
+- Second run: 2 new jobs (Lever posted them in between), 0 duplicates, 0 jobs closed by mistake.
+- Every "yes" for visa and entry-level has its quote. Server peak: 660 MB, while also answering requests.
+
+## Open points
+
+- The UI needs a Cancel button for deletion, an admin confirmation step, and the tracker stages
+  `assessment` and `withdrawn`. The new features have no screens yet.
+- 32 old frontend tests fail, the same ones as on a46615f: they describe screens that changed since.
+- Not tested, because it needs real accounts or the live server: SES, Resend and SNS, real AI answers,
+  Google sign-in, connecting Claude or ChatGPT, nginx, and the migration on the production data.
+- The privacy notice text changed, its version number did not.
