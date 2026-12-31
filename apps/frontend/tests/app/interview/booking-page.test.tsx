@@ -6,6 +6,9 @@ import { render, screen, cleanup } from '@testing-library/react';
 import InterviewBookingPage, { metadata } from '@/app/(apply)/interview/[bookingToken]/page';
 import type { CandidateBookingPage } from '@/types/public-interview';
 
+// The page passes the visitor's address on, which only exists inside a request.
+vi.mock('next/headers', () => ({ headers: async () => new Headers({ 'x-real-ip': '203.0.113.9' }) }));
+
 const fetchMock = vi.fn();
 vi.stubGlobal('fetch', fetchMock);
 afterAll(() => { vi.unstubAllGlobals(); });
