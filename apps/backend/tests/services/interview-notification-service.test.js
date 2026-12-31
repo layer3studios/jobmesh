@@ -3,6 +3,7 @@
 // attachment contract: invitation attaches NOTHING; confirmations and cancels
 // attach exactly ONE .ics with the calendar contentType.
 
+import '../_helpers/test-db.js'; // MUST be first: src/Db/connection.js needs an address to load
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -47,7 +48,8 @@ function context(interviewOverrides = {}) {
 }
 
 function decodeIcs(attachment) {
-  return Buffer.from(attachment.content, 'base64').toString('utf8');
+  // Long lines are folded in the file; calendar apps join them again, and so does this.
+  return Buffer.from(attachment.content, 'base64').toString('utf8').replace(/\r?\n[ \t]/g, '');
 }
 
 test('invitation email has NO attachment', async () => {
@@ -70,7 +72,7 @@ test('confirmation sends exactly one .ics per recipient with the calendar conten
     const ics = decodeIcs(message.attachments[0]);
     assert.ok(ics.includes('METHOD:REQUEST'));
     assert.ok(ics.includes('UID:interview-abc@jobmesh.in'));
-    assert.ok(ics.includes('Join the call: https://meet.jobmesh.in/room/abc'), 'meeting url must be in DESCRIPTION');
+    assert.ok(ics.includes('Join here: https://meet.jobmesh.in/room/abc'), 'meeting url must be in DESCRIPTION');
   }
 });
 
