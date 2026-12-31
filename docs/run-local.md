@@ -50,7 +50,9 @@ node src/scripts/local-test-session.js
 ```
 
 It prints one line each for a student, an employer and an admin. Open http://localhost:3001, press F12,
-choose Console, paste a line, press Enter and reload. The Google button itself does not work here.
+choose Console, paste a line, press Enter and reload. (Chrome may first ask you to type `allow pasting`.)
+The Google button itself does not work here. The employer side is hidden until launch; this script turns
+it on in the test database, which can take a minute to show.
 
 | Open | What |
 |---|---|

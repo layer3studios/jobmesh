@@ -1000,8 +1000,8 @@ The emailed export (`/api/public/dpdp/export`) now carries the same object as `s
 
 ### `POST /api/dpdp/rights-requests` → 201, or 200 when one is already open
 
-Body: `{ "requestType": "erasure" }`. The account is deleted 7 days later. Alert and reminder emails
-stop at once.
+Body: `{ "requestType": "erasure" }`. Alert and reminder emails stop at once. The account is deleted
+by the first nightly run after 7 days, if the flag `erasureCronEnabled` is on, or by an admin.
 
 ```json
 {
@@ -1149,7 +1149,6 @@ Users add this address in Claude or ChatGPT: **`https://api.jobmesh.in/mcp`** (`
     "name": "search_jobs",
     "arguments": {
       "keywords": "react",
-      "countryCode": "IN",
       "limit": 1
     }
   }
