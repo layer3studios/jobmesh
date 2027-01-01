@@ -87,7 +87,7 @@ export default function TopNav(p: Props) {
         </Link>
 
         {!p.isMobile && (
-          <nav aria-label="Primary" style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 20 }}>
+          <nav aria-label="Primary" className="an-wide" style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 20 }}>
             {p.navItems.map(renderNavLink)}
           </nav>
         )}
@@ -98,7 +98,7 @@ export default function TopNav(p: Props) {
         {!p.isMobile && p.currentUser && (
           <Link
             href="/pipeline"
-            className="an-util"
+            className="an-util an-wide"
             title="Your pipeline"
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 10,

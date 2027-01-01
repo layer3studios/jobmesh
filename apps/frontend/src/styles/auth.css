@@ -8,7 +8,7 @@
 
 .auth-root {
   min-height: 100dvh; background: var(--paper); position: relative;
-  display: grid; grid-template-columns: 1fr; isolation: isolate;
+  display: grid; grid-template-columns: minmax(0, 1fr); isolation: isolate;
 }
 .auth-pane { position: absolute; inset: 0; overflow: hidden; z-index: 0; }
 .auth-ink {

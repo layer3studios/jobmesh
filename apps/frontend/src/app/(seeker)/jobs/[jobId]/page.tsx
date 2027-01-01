@@ -134,7 +134,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ jobI
   ]);
 
   return (
-    <main className="container-lg" style={{ padding: '32px 16px' }}>
+    // Full width, or the longest "similar role" title stretches the page past a phone screen.
+    <main className="container-lg" style={{ padding: '32px 16px', width: '100%', minWidth: 0 }}>
       {jobPostingSchema && <JsonLd schema={jobPostingSchema} />}
       <JsonLd schema={breadcrumbSchema} />
       {expired && (
