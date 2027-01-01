@@ -19,12 +19,11 @@ interface Props {
   f: DashboardFilters;
   facets: JobFacets;
   hasSkills: boolean;
-  newJobsCount: number;
   onOpenMobileFilters: () => void;
 }
 
 export default function DashboardControls({
-  isMobile, f, facets, hasSkills, newJobsCount, onOpenMobileFilters,
+  isMobile, f, facets, hasSkills, onOpenMobileFilters,
 }: Props) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
@@ -39,7 +38,6 @@ export default function DashboardControls({
         <DashboardMobileFilters
           filters={f.filters}
           setFilters={f.setFilters}
-          newJobsCount={newJobsCount}
           activeMobileFilters={f.chips.length}
           onOpenFilters={onOpenMobileFilters}
         />
@@ -52,7 +50,6 @@ export default function DashboardControls({
           experienceOptions={EXPERIENCE_OPTIONS}
           desktopSelectStyle={desktopSelectStyle}
           facets={facets}
-          newJobsCount={newJobsCount}
         />
       )}
       <ActiveChips

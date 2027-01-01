@@ -14,7 +14,7 @@ import { useDashboardJobs } from './useDashboardJobs';
 import { useDashboardFilters } from './useDashboardFilters';
 import { useJobFacets } from './useJobFacets';
 import DashboardLayout from './DashboardLayout';
-import { countNewJobs, applyClientFilters } from './filter-helpers';
+import { applyClientFilters } from './filter-helpers';
 import { useDashboardAnalytics, trackJobResultClick } from './useDashboardAnalytics';
 
 export default function Dashboard() {
@@ -103,8 +103,8 @@ export default function Dashboard() {
   }, [cos]);
 
   const visibleJobs = useMemo(
-    () => applyClientFilters(jobs, dismissedJobIds, appliedJobIds, f.filters.hideApplied, f.filters.newOnly),
-    [jobs, dismissedJobIds, f.filters.hideApplied, appliedJobIds, f.filters.newOnly],
+    () => applyClientFilters(jobs, dismissedJobIds, appliedJobIds, f.filters.hideApplied),
+    [jobs, dismissedJobIds, f.filters.hideApplied, appliedJobIds],
   );
 
   const skillRe = useMemo(() => buildSkillsRegex(userSkills), [userSkills]);
@@ -142,7 +142,6 @@ export default function Dashboard() {
     f.setSelectedJobParam('');
   }, []);
 
-  const newJobsCount = useMemo(() => countNewJobs(jobs), [jobs]);
   useDashboardAnalytics({ loading, totalResults: totalJobs, filterCount: f.chips.length, searchInput: f.searchInput });
 
   return (
@@ -167,7 +166,6 @@ export default function Dashboard() {
       skillRe={skillRe}
       userSkillsLength={userSkills.length}
       hasSkills={userSkills.length > 0}
-      newJobsCount={newJobsCount}
       listRef={listRef}
       jobSheetOpen={jobSheetOpen}
       filterSheetOpen={filterSheetOpen}

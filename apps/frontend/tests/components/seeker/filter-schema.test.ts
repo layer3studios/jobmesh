@@ -23,22 +23,29 @@ describe('parseFilters', () => {
   it('reads every filter back out of a full URL', () => {
     const f = parseFilters(params(
       'company=Zepto&role=Backend&exp=Mid%20(3-5y)&wp=remote,hybrid&date=7d' +
-      '&loc=Pune,Bengaluru&tech=Go&salMin=12&salMax=40&q=sre&entry=1&hideApplied=1&newOnly=1&sort=match',
+      '&country=IN,US&loc=Pune,Bengaluru&apply=NP,unknown&visa=yes&type=internship&tech=Go' +
+      '&cur=USD&payMin=60000&payMax=90000&q=sre&entry=yes,unknown&hideApplied=1&newOnly=1&sort=match',
     ));
     expect(f).toEqual({
       company: 'Zepto', role: 'Backend', experience: ['Mid (3-5y)'],
       workplace: ['remote', 'hybrid'], date: '7d',
-      locations: ['Pune', 'Bengaluru'], techStack: ['Go'],
-      salaryMin: '12', salaryMax: '40', search: 'sre',
-      entryLevel: true, hideApplied: true, newOnly: true, sortByMatch: true,
+      countries: ['IN', 'US'], locations: ['Pune', 'Bengaluru'], whoCanApply: ['NP', 'unknown'],
+      visa: ['yes'], opportunityType: ['internship'], techStack: ['Go'],
+      payCurrency: 'USD', payMin: '60000', payMax: '90000', search: 'sre',
+      entryLevel: ['yes', 'unknown'], hideApplied: true, newOnly: true, sortByMatch: true,
     });
   });
 
   it('drops values the UI does not offer, so a hand-edited link cannot wedge the list', () => {
-    const f = parseFilters(params('wp=teleport&date=since-forever&salMin=-5'));
+    const f = parseFilters(params('wp=teleport&date=since-forever&salMin=-5&country=India&visa=maybe&apply=everyone&cur=BTC'));
     expect(f.workplace).toEqual([]);
     expect(f.date).toBe('all');
-    expect(f.salaryMin).toBe('');
+    expect(f).toEqual(DEFAULT_FILTERS);
+  });
+
+  it('still reads links from before pay had a currency and entry-level had three answers', () => {
+    expect(parseFilters(params('salMin=12&salMax=40'))).toMatchObject({ payCurrency: 'INR', payMin: '1200000', payMax: '4000000' });
+    expect(parseFilters(params('entry=1')).entryLevel).toEqual(['yes']);
   });
 });
 
@@ -48,7 +55,7 @@ describe('writeFilters', () => {
     expect(write('role=Backend', { role: 'all' }).has('role')).toBe(false);
     expect(write('date=7d', { date: 'all' }).has('date')).toBe(false);
     expect(write('wp=remote', { workplace: [] }).has('wp')).toBe(false);
-    expect(write('entry=1', { entryLevel: false }).has('entry')).toBe(false);
+    expect(write('entry=1', { entryLevel: [] }).has('entry')).toBe(false);
     expect(write('q=sre', { search: '' }).has('q')).toBe(false);
   });
 
@@ -62,6 +69,10 @@ describe('writeFilters', () => {
   it('writes sort as a named mode and the rest as flags', () => {
     expect(write('', { sortByMatch: true }).get('sort')).toBe('match');
     expect(write('', { hideApplied: true }).get('hideApplied')).toBe('1');
+  });
+
+  it('drops the old rupee params once pay is chosen again', () => {
+    expect(write('salMin=12', { payCurrency: 'USD', payMin: '50000', payMax: '' }).toString()).toBe('cur=USD&payMin=50000');
   });
 
   it('leaves params it was not given alone', () => {
@@ -115,10 +126,10 @@ describe('filterChips', () => {
   it('names the filter type on every chip', () => {
     // Baymard: carry the type when a value alone is ambiguous, and be
     // consistent rather than prefixing only some chips.
-    const chips = chipsFor('role=Data&exp=Mid%20(3-5y)&wp=remote&date=7d&loc=Pune&tech=Go&salMin=12&entry=1');
+    const chips = chipsFor('role=Data&exp=Mid%20(3-5y)&wp=remote&date=7d&country=IN&loc=Pune&apply=IN&visa=yes&type=job&tech=Go&cur=USD&entry=1&newOnly=1');
     expect(chips.every(c => c.group.length > 0)).toBe(true);
     expect(chips.map(c => c.group)).toEqual([
-      'Role', 'Experience', 'Work mode', 'Posted', 'City', 'Tech', 'Salary', 'Show',
+      'Role', 'Experience', 'Work mode', 'Country', 'City', 'Who can apply', 'Visa', 'Entry-level', 'Type', 'Tech', 'Posted', 'Pay', 'Show',
     ]);
   });
 
@@ -129,10 +140,17 @@ describe('filterChips', () => {
     expect(chips[1].patch).toEqual({ workplace: ['remote'] });
   });
 
-  it('reads a salary range, an open-ended minimum and a cap', () => {
-    expect(chipsFor('salMin=12&salMax=40')[0].label).toBe('₹12–40 LPA');
-    expect(chipsFor('salMin=12')[0].label).toBe('₹12+ LPA');
-    expect(chipsFor('salMax=40')[0].label).toBe('Up to ₹40 LPA');
+  it('reads a pay range, an open-ended minimum, a cap and a currency alone', () => {
+    expect(chipsFor('cur=USD&payMin=60000&payMax=90000')[0].label).toBe('USD 60,000–90,000 a year');
+    expect(chipsFor('cur=EUR&payMin=60000')[0].label).toBe('EUR 60,000+ a year');
+    expect(chipsFor('cur=INR&payMax=900000')[0].label).toBe('Up to INR 900,000 a year');
+    expect(chipsFor('cur=GBP')[0].label).toBe('Stated in GBP');
+  });
+
+  it('writes countries and unknown answers in words', () => {
+    expect(chipsFor('country=IN')[0].label).toBe('India');
+    expect(chipsFor('apply=NP,worldwide,unknown').map(c => c.label)).toEqual(['Nepal', 'Anyone, worldwide', 'Not stated']);
+    expect(chipsFor('visa=unknown')[0]).toMatchObject({ group: 'Visa', label: 'Not stated' });
   });
 
   it('shows nothing when nothing is applied', () => {
@@ -150,8 +168,8 @@ describe('filterChips', () => {
 
 describe('moreFilterCount', () => {
   it('counts only what lives behind the More chip', () => {
-    // Role, experience and work mode are out on the bar, so they must not count.
-    expect(moreFilterCount(parseFilters(params('role=Data&exp=Mid%20(3-5y)&wp=remote')))).toBe(0);
-    expect(moreFilterCount(parseFilters(params('date=7d&loc=Pune,Kochi&tech=Go&salMin=12&newOnly=1')))).toBe(6);
+    // Role, experience, work mode and country are out on the bar, so they must not count.
+    expect(moreFilterCount(parseFilters(params('role=Data&exp=Mid%20(3-5y)&wp=remote&country=IN')))).toBe(0);
+    expect(moreFilterCount(parseFilters(params('date=7d&loc=Pune,Kochi&tech=Go&cur=USD&newOnly=1')))).toBe(6);
   });
 });

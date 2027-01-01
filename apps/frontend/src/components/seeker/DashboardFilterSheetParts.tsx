@@ -1,6 +1,17 @@
 'use client';
 // FILE: src/components/seeker/DashboardFilterSheetParts.tsx
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import type { FilterGroup } from './dashboard/filter-groups';
+import type { FilterState } from './dashboard/filter-state';
+
+const chipStyle = (isOn: boolean, isDisabled = false): CSSProperties => ({
+  padding: '7px 12px', borderRadius: 999,
+  fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 500,
+  background: isOn ? 'var(--ink)' : 'transparent',
+  color: isOn ? 'var(--paper)' : 'var(--ink-2)',
+  border: '1px solid', borderColor: isOn ? 'var(--ink)' : 'var(--border-strong)',
+  cursor: isDisabled ? 'not-allowed' : 'pointer', opacity: isDisabled ? 0.45 : 1,
+});
 
 export function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -29,17 +40,11 @@ export function MultiChips({ values, options, onToggle, disabledWhenUnselected =
         return (
           <button
             key={o.value}
+            type="button"
             onClick={() => !disabled && onToggle(o.value)}
             disabled={disabled}
-            style={{
-              padding: '7px 12px', borderRadius: 999,
-              fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 500,
-              background: active ? 'var(--ink)' : 'transparent',
-              color: active ? 'var(--paper)' : 'var(--ink-2)',
-              border: '1px solid', borderColor: active ? 'var(--ink)' : 'var(--border-strong)',
-              cursor: disabled ? 'not-allowed' : 'pointer',
-              opacity: disabled ? 0.45 : 1,
-            }}
+            aria-pressed={active}
+            style={chipStyle(active, disabled)}
           >{o.label}</button>
         );
       })}
@@ -59,18 +64,35 @@ export function Chips({ value, options, onChange }: {
         return (
           <button
             key={o.value}
+            type="button"
             onClick={() => onChange(o.value)}
-            style={{
-              padding: '7px 12px', borderRadius: 999,
-              fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 500,
-              background: active ? 'var(--ink)' : 'transparent',
-              color: active ? 'var(--paper)' : 'var(--ink-2)',
-              border: '1px solid', borderColor: active ? 'var(--ink)' : 'var(--border-strong)',
-              cursor: 'pointer',
-            }}
+            aria-pressed={active}
+            style={chipStyle(active)}
           >{o.label}</button>
         );
       })}
     </div>
+  );
+}
+
+/** One group of filter-groups.ts in the sheet's style. */
+export function ChoiceGroup({ group, setFilters, children }: {
+  group: FilterGroup;
+  setFilters: (patch: Partial<FilterState>) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <Group label={group.label}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {group.choices.map(({ value, label, isOn, isDisabled, patch }) => (
+          <button
+            key={value} type="button" aria-pressed={isOn} disabled={isDisabled}
+            onClick={() => setFilters(patch)} style={chipStyle(isOn, isDisabled)}
+          >{label}</button>
+        ))}
+      </div>
+      {children}
+      {group.hint && <p style={{ margin: '6px 0 0', fontSize: '0.74rem', color: 'var(--ink-muted)' }}>{group.hint}</p>}
+    </Group>
   );
 }

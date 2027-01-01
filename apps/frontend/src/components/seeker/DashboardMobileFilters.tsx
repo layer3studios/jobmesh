@@ -5,18 +5,18 @@
 // the ActiveChips row underneath, not by this strip's count.
 import { CheckCircle2, Sparkles, Bell } from 'lucide-react';
 import type { CSSProperties } from 'react';
+import { toggleValue } from './dashboard/filter-groups';
 import type { FilterState } from './dashboard/filter-schema';
 
 interface Props {
   filters: FilterState;
   setFilters: (patch: Partial<FilterState>) => void;
-  newJobsCount: number;
   activeMobileFilters: number;
   onOpenFilters: () => void;
 }
 
 export default function DashboardMobileFilters({
-  filters, setFilters, newJobsCount, activeMobileFilters, onOpenFilters,
+  filters, setFilters, activeMobileFilters, onOpenFilters,
 }: Props) {
   const pill = (active: boolean): CSSProperties => ({
     display: 'inline-flex',
@@ -66,11 +66,11 @@ export default function DashboardMobileFilters({
       </button>
       <button
         type="button"
-        onClick={() => setFilters({ entryLevel: !filters.entryLevel })}
-        aria-pressed={filters.entryLevel}
-        style={pill(filters.entryLevel)}
+        onClick={() => setFilters({ entryLevel: toggleValue(filters.entryLevel, 'yes') })}
+        aria-pressed={filters.entryLevel.includes('yes')}
+        style={pill(filters.entryLevel.includes('yes'))}
       >
-        <Sparkles size={12} aria-hidden /> Fresher
+        <Sparkles size={12} aria-hidden /> Entry-level
       </button>
       <button
         type="button"
@@ -78,7 +78,7 @@ export default function DashboardMobileFilters({
         aria-pressed={filters.newOnly}
         style={pill(filters.newOnly)}
       >
-        <Bell size={12} aria-hidden /> New only {newJobsCount > 0 && `· ${newJobsCount}`}
+        <Bell size={12} aria-hidden /> New this week
       </button>
     </div>
   );

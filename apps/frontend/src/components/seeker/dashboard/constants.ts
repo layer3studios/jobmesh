@@ -34,8 +34,8 @@ export { WORKPLACE_OPTIONS, DATE_OPTIONS } from './filter-schema';
 
 export const PAGE_SIZE = 30;
 
-/** Salary filter bounds, in INR lakhs per annum. */
-export const SALARY_MAX_LPA = 100;
+/** Countries and cities offered as chips; the rest are one search away. */
+export const MAX_PLACE_CHIPS = 10;
 
 /** Location filter allows at most this many cities at once. */
 export const MAX_LOCATIONS = 5;

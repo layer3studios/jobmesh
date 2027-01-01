@@ -25,7 +25,7 @@ interface Props {
   filterSheetOpen: boolean;
   onCloseFilterSheet: () => void;
   activeFilterCount: number;
-  visibleJobsCount: number;
+  totalJobsCount: number;
   clearAllFilters: () => void;
   filters: FilterState;
   setFilters: (patch: Partial<FilterState>) => void;
@@ -51,7 +51,7 @@ export default function MobileSheets(p: Props) {
         isOpen={p.filterSheetOpen}
         onClose={p.onCloseFilterSheet}
         activeFilterCount={p.activeFilterCount}
-        visibleJobsCount={p.visibleJobsCount}
+        totalJobsCount={p.totalJobsCount}
         clearAllFilters={p.clearAllFilters}
         filters={p.filters}
         setFilters={p.setFilters}

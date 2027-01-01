@@ -14,7 +14,7 @@ import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { trackEvent, type FilterType } from '../../../lib/analytics-events';
 import {
   parseFilters, writeFilters, filterChips, clearedFilters, moreFilterCount,
-  PARAM, DEFAULT_FILTERS, type FilterState, type FilterChip, type Option,
+  FILTER_PARAMS, DEFAULT_FILTERS, type FilterState, type FilterChip, type Option,
 } from './filter-schema';
 import { ROLE_OPTIONS } from './constants';
 
@@ -24,7 +24,8 @@ const SEARCH_DEBOUNCE_MS = 300;
 const FILTER_EVENT: Partial<Record<keyof FilterState, FilterType>> = {
   company: 'company', role: 'role', experience: 'exp', workplace: 'wp',
   date: 'date', locations: 'loc', techStack: 'tech',
-  salaryMin: 'sal', salaryMax: 'sal',
+  countries: 'country', whoCanApply: 'apply', visa: 'visa', opportunityType: 'type',
+  payCurrency: 'sal', payMin: 'sal', payMax: 'sal',
   entryLevel: 'entry', hideApplied: 'hideApplied', newOnly: 'newOnly',
 };
 
@@ -78,7 +79,7 @@ export function useDashboardFilters(): DashboardFilters {
   // So the key is built from the params this hook actually owns. selectedJob,
   // and anything else that lands in the URL later, cannot invalidate it.
   const filterKey = useMemo(
-    () => Object.values(PARAM).sort().map((name) => `${name}=${sp.get(name) ?? ''}`).join('&'),
+    () => FILTER_PARAMS.map((name) => `${name}=${sp.get(name) ?? ''}`).join('&'),
     [spKey], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const filters = useMemo(() => parseFilters(sp), [filterKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -147,5 +148,3 @@ export function useDashboardFilters(): DashboardFilters {
     setSelectedJobParam,
   };
 }
-
-export { PARAM };

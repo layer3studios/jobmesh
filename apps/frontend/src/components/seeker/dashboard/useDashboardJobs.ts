@@ -3,7 +3,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { IJob } from '../../../types';
 import { PAGE_SIZE } from './constants';
-import { DEFAULT_FILTERS, type FilterState } from './filter-schema';
+import { buildFeedQuery } from './feed-query';
+import type { FilterState } from './filter-schema';
 
 interface FilterParams {
   /** The applied filters, straight off the URL. */
@@ -43,20 +44,9 @@ export function useDashboardJobs({ filters, search }: FilterParams) {
   const abortRef = useRef<AbortController | null>(null);
 
   const fetchJobs = useCallback(async (pageNum: number, append: boolean) => {
-    const p = new URLSearchParams({ page: String(pageNum), limit: String(PAGE_SIZE) });
-    if (filters.company) p.set('company', filters.company);
-    if (filters.role !== DEFAULT_FILTERS.role) p.set('roleCategory', filters.role);
-    if (filters.experience.length > 0) p.set('experienceBand', filters.experience.join(','));
-    // entryLevel only matters when no bands are selected — the backend ORs the
-    // fresher band with isEntryLevel itself when bands are present.
-    if (filters.entryLevel && filters.experience.length === 0) p.set('entryLevel', 'true');
-    if (filters.workplace.length > 0) p.set('workplace', filters.workplace.join(','));
-    if (filters.date !== DEFAULT_FILTERS.date) p.set('date', filters.date);
-    if (search.length >= 2) p.set('search', search);
-    if (filters.locations.length > 0) p.set('locations', filters.locations.join(','));
-    if (filters.techStack.length > 0) p.set('techStack', filters.techStack.join(','));
-    if (filters.salaryMin) p.set('salaryMin', filters.salaryMin);
-    if (filters.salaryMax) p.set('salaryMax', filters.salaryMax);
+    const p = buildFeedQuery(filters, search);
+    p.set('page', String(pageNum));
+    p.set('limit', String(PAGE_SIZE));
 
     const cacheKey = p.toString();
     const applyResponse = (d: JobsResponse) => {

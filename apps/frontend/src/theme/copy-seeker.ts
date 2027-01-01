@@ -24,12 +24,13 @@ export const SEEKER_COPY = {
   jobs: {
     pageLabel: 'Opportunities',
     pageTitle: 'All tech jobs',
+    roleAvailable: 'role available',
     rolesAvailable: 'roles available',
     noJobsTitle: 'No jobs found',
     // Said when nothing is filtered at all — "try a different company" was the
     // old catch-all and read as nonsense next to six applied filters.
     noJobsBody: 'No roles are live here right now. Check back shortly.',
-    noEntryJobsBody: 'No entry-level roles found. Try turning off the fresher filter.',
+    noEntryJobsBody: 'No entry-level roles found. Try turning off the entry-level filter.',
     /** Shown with filters on: names how many are narrowing the list. */
     noJobsFilteredBody: (n: number) =>
       n === 1

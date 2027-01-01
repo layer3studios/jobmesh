@@ -17,7 +17,7 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   activeFilterCount: number;
-  visibleJobsCount: number;
+  totalJobsCount: number;
   clearAllFilters: () => void;
   filters: FilterState;
   setFilters: (patch: Partial<FilterState>) => void;
@@ -27,7 +27,7 @@ interface Props {
 }
 
 export default function DashboardFilterSheet({
-  isOpen, onClose, activeFilterCount, visibleJobsCount, clearAllFilters,
+  isOpen, onClose, activeFilterCount, totalJobsCount, clearAllFilters,
   filters, setFilters, roleOptions, experienceOptions, facets,
 }: Props) {
   const [mounted, setMounted] = useState(isOpen);
@@ -35,17 +35,6 @@ export default function DashboardFilterSheet({
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => { setHydrated(true); }, []);
-
-  // Salary committed on a short debounce to avoid a refetch per keystroke.
-  const [salMin, setSalMin] = useState(filters.salaryMin);
-  const [salMax, setSalMax] = useState(filters.salaryMax);
-  useEffect(() => { setSalMin(filters.salaryMin); setSalMax(filters.salaryMax); }, [filters.salaryMin, filters.salaryMax]);
-  useEffect(() => {
-    if (salMin === filters.salaryMin && salMax === filters.salaryMax) return;
-    const t = setTimeout(() => setFilters({ salaryMin: salMin, salaryMax: salMax }), 400);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [salMin, salMax]);
 
   const stableClose = useCallback(() => { onClose(); }, [onClose]);
   const panelRef = useFocusTrap<HTMLDivElement>(isOpen && mounted, stableClose);
@@ -138,8 +127,6 @@ export default function DashboardFilterSheet({
           roleOptions={roleOptions}
           experienceOptions={experienceOptions}
           facets={facets}
-          salMin={salMin} salMax={salMax}
-          setSalMin={setSalMin} setSalMax={setSalMax}
         />
 
         <div style={{
@@ -150,7 +137,7 @@ export default function DashboardFilterSheet({
         }}>
           <Button variant="ghost" size="md" onClick={clearAllFilters} style={{ flex: 1 }}>Clear all</Button>
           <Button variant="primary" size="md" onClick={stableClose} style={{ flex: 2 }}>
-            Show {visibleJobsCount} results
+            Show {totalJobsCount.toLocaleString('en-US')} {totalJobsCount === 1 ? 'result' : 'results'}
           </Button>
         </div>
       </div>

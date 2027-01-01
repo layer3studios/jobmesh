@@ -50,7 +50,6 @@ export interface DashboardLayoutProps {
   skillRe: RegExp | null;
   userSkillsLength: number;
   hasSkills: boolean;
-  newJobsCount: number;
   listRef: RefObject<HTMLDivElement | null>;
 
   jobSheetOpen: boolean;
@@ -77,7 +76,7 @@ export default function DashboardLayout(p: DashboardLayoutProps) {
         fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase',
         color: 'var(--ink-muted)', marginBottom: 12,
       }}>
-        {COPY.jobs.pageLabel} · {p.loading && p.jobs.length === 0 ? 'Loading…' : <span className="jb-count">{p.totalJobs.toLocaleString()} {COPY.jobs.rolesAvailable}</span>}
+        {COPY.jobs.pageLabel} · {p.loading && p.jobs.length === 0 ? 'Loading…' : <span className="jb-count">{p.totalJobs.toLocaleString()} {p.totalJobs === 1 ? COPY.jobs.roleAvailable : COPY.jobs.rolesAvailable}</span>}
       </p>
 
       <DashboardControls
@@ -85,7 +84,6 @@ export default function DashboardLayout(p: DashboardLayoutProps) {
         f={f}
         facets={facets}
         hasSkills={p.hasSkills}
-        newJobsCount={p.newJobsCount}
         onOpenMobileFilters={p.onOpenFilterSheet}
       />
 
@@ -97,7 +95,7 @@ export default function DashboardLayout(p: DashboardLayoutProps) {
         appliedJobIds={p.appliedJobIds} comeBackMap={p.comeBackMap}
         skillRe={p.skillRe} userSkillsLength={p.userSkillsLength}
         hasMore={p.currentPage < p.totalPages} loadingMore={p.loadingMore} currentPage={p.currentPage}
-        entryLevelFilter={f.filters.entryLevel}
+        entryLevelFilter={f.chips.length === 1 && f.filters.entryLevel.includes('yes')}
         activeFiltersCount={f.chips.length}
         listRef={p.listRef}
         onLoadMore={p.fetchJobs}
@@ -126,7 +124,7 @@ export default function DashboardLayout(p: DashboardLayoutProps) {
           filterSheetOpen={p.filterSheetOpen}
           onCloseFilterSheet={p.onCloseFilterSheet}
           activeFilterCount={f.chips.length}
-          visibleJobsCount={p.finalJobs.length}
+          totalJobsCount={p.totalJobs}
           clearAllFilters={f.clearAll}
           filters={f.filters}
           setFilters={f.setFilters}
