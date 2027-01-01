@@ -15,12 +15,16 @@ vi.mock('next/navigation', () => ({
 
 // Light stand-ins for the UI primitives New.tsx pulls in.
 vi.mock('@/components/ui', () => ({
+  Alert: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  PageShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  SkeletonCard: () => <div />,
   Container: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Card: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   PageHeader: () => <div />,
   useToast: () => ({ showToast: vi.fn() }),
 }));
 
+vi.mock('@/components/employer/jobs/PostingLivePreview', () => ({ default: () => null }));
 // PostingForm → a button that submits a fake create input.
 vi.mock('@/components/employer/jobs/PostingForm', () => ({
   default: ({ onSubmit }: { onSubmit: (i: unknown) => Promise<void> }) => (

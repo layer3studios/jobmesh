@@ -2,6 +2,13 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import ApplicantNotesCard from '@/components/employer/jobs/ApplicantNotesCard';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/employer/jobs/p1',
+  useSearchParams: () => new URLSearchParams(),
+  useParams: () => ({ postingId: 'p1' }),
+}));
+
 // Notes are NEVER gated — every role, including an Interviewer with no permission
 // flags, can add notes (Chunk 5, item 16 / V13). The component doesn't even import
 // the employer context; this test proves the composer renders regardless of role.

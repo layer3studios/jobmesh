@@ -11,7 +11,8 @@ vi.mock('@/context/seeker/SeekerContext', () => ({
     openSkillsEditor: vi.fn(), closeSkillsEditor: vi.fn(), todayCount: 0, streak: 0,
   }),
 }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
+let pathname = '/jobs';
+vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
 // Stub the heavy children so we can assert which nav renders per viewport.
 vi.mock('@/components/layouts/parts/TopNav', () => ({ default: () => <div data-testid="topnav" /> }));
 vi.mock('@/components/layouts/parts/BottomNav', () => ({ default: () => <div data-testid="bottomnav" /> }));
@@ -21,7 +22,7 @@ vi.mock('@/components/seeker/SkillsEditor', () => ({ default: () => <div data-te
 import SeekerAppShell from '@/components/layouts/SeekerAppShell';
 
 describe('SeekerAppShell', () => {
-  beforeEach(() => { viewport.w = 1280; viewport.h = 800; });
+  beforeEach(() => { viewport.w = 1280; viewport.h = 800; pathname = '/jobs'; });
 
   it('renders TopNav + Footer on desktop (no BottomNav)', () => {
     viewport.w = 1280;
@@ -32,11 +33,19 @@ describe('SeekerAppShell', () => {
     expect(screen.getByText('child')).toBeTruthy();
   });
 
-  it('renders TopNav + BottomNav on mobile (no Footer)', () => {
+  it('renders TopNav, Footer and BottomNav on mobile', () => {
     viewport.w = 500;
     render(<SeekerAppShell employerSideEnabled={false}><p>child</p></SeekerAppShell>);
     expect(screen.getByTestId('topnav')).toBeTruthy();
     expect(screen.getByTestId('bottomnav')).toBeTruthy();
-    expect(screen.queryByTestId('footer')).toBeNull();
+    expect(screen.getByTestId('footer')).toBeTruthy();
+  });
+
+  it.each(['/', '/find-work', '/companies', '/login'])('steps aside on %s, which brings its own menu', (landingPath) => {
+    pathname = landingPath;
+    viewport.w = 500;
+    render(<SeekerAppShell employerSideEnabled={false}><p>child</p></SeekerAppShell>);
+    expect(screen.getByText('child')).toBeTruthy();
+    for (const part of ['topnav', 'bottomnav', 'footer']) expect(screen.queryByTestId(part)).toBeNull();
   });
 });

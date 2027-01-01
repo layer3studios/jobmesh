@@ -49,7 +49,7 @@ describe('Profile — Rightfit layout', () => {
     expect(screen.getAllByRole('tab')).toHaveLength(7);
     expect(screen.getByRole('tab', { name: /basic info/i }).getAttribute('aria-selected')).toBe('true');
     // Completeness is a real number out of 10 checks.
-    expect(screen.getByRole('button', { name: /% complete/i }).textContent).toMatch(/\d+% complete/);
+    expect(screen.getByRole('button', { name: /profile \d+% complete/i })).toBeTruthy();
     // Live preview shows the person as a recruiter would see them.
     const preview = screen.getByRole('complementary', { name: 'Live preview' });
     expect(preview.textContent).toContain('Piyush Kumar');

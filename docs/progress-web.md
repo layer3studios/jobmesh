@@ -14,9 +14,9 @@ Work happens on `feat/web-screens`, made from `dev` (2db0396). Only the test dat
 | 8. Profile, connected apps, account deletion | done: `/account/answers`, `/account/apps`, `/account/privacy`, admin `/admin/dpdp`; linked from the bottom of `/profile` |
 | 9. Worldwide wording, privacy notice message | done: `theme/copy-seeker*.ts`, structured data, `/tech-jobs` pages now count Indian jobs only, `legal/PrivacyUpdateMessage.tsx` |
 | `/employer/login` hidden by the flag | done: one check in `app/(employer)/employer/layout.tsx` covers every employer page |
-| 32 old frontend tests | |
+| 32 old frontend tests | fixed, none deleted: each expected an older screen or lacked a mock |
 | Before / after screenshots | "before" taken on 2db0396, desktop and 360 px |
-| docs/test-with-real-keys.md | |
+| docs/test-with-real-keys.md | done |
 
 ## Where things are
 

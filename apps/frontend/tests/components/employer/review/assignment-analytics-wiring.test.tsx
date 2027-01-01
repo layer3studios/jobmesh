@@ -69,10 +69,15 @@ describe('8a library events', () => {
     render(<AssignmentsClient assignments={[assignment]} usageByAssignmentId={{}} currentRole="owner" />);
   }
 
+  function chooseRowAction(label: string) {
+    fireEvent.click(screen.getByRole('button', { name: /^Actions/ }));
+    fireEvent.click(screen.getByText(label, { selector: '[role="menuitem"]' }));
+  }
+
   it('assignment_cloned fires once with ids only', async () => {
     cloneAssignment.mockImplementation(async () => ({ ...assignment, id: 'a2', title: 'Build a rate limiter (copy)' }));
     renderLibrary();
-    fireEvent.click(screen.getByRole('button', { name: 'Clone' }));
+    chooseRowAction('Clone');
     await waitFor(() => expect(eventsNamed('assignment_cloned')).toHaveLength(1));
     expect(eventsNamed('assignment_cloned')[0][1]).toEqual({ companyId: 'c1', assignmentId: 'a2' });
   });
@@ -80,7 +85,7 @@ describe('8a library events', () => {
   it('assignment_archived fires once with ids only', async () => {
     archiveAssignment.mockImplementation(async () => ({ ...assignment, archivedAt: '2026-08-04T00:00:00.000Z' }));
     renderLibrary();
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    chooseRowAction('Archive');
     await waitFor(() => expect(eventsNamed('assignment_archived')).toHaveLength(1));
     expect(eventsNamed('assignment_archived')[0][1]).toEqual({ companyId: 'c1', assignmentId: 'a1' });
   });
@@ -103,7 +108,7 @@ describe('8a library events', () => {
   // Editing is not creating; counting it as one would inflate library growth.
   it('editing an existing assignment does NOT fire assignment_created', async () => {
     renderLibrary();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    chooseRowAction('Edit');
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(eventsNamed('assignment_created')).toHaveLength(0));
   });

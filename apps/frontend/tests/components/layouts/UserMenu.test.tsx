@@ -15,8 +15,9 @@ describe('UserMenu', () => {
     expect(screen.getByText('My skills')).toBeTruthy();
     expect(screen.getByText('My pipeline')).toBeTruthy();
     expect(screen.getByText('Sign out')).toBeTruthy();
-    const progress = screen.getByText('My pipeline').closest('a') as HTMLAnchorElement;
-    expect(progress.getAttribute('href')).toBe('/today#pipeline');
+    const hrefOf = (label: string) => screen.getByText(label).closest('a')?.getAttribute('href');
+    expect(hrefOf('My pipeline')).toBe('/pipeline');
+    expect(hrefOf('Job alerts')).toBe('/alerts');
   });
 
   it('fires onLogout (and onClose) when Sign out is clicked', () => {

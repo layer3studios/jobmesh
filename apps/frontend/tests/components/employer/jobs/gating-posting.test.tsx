@@ -23,17 +23,17 @@ function renderOverview() {
 describe('PostingOverview posting gating', () => {
   beforeEach(() => cleanup());
 
-  it('hides Edit + Close posting for an Interviewer', () => {
+  it('hides Edit + Close applications for an Interviewer', () => {
     viewer = { company: { slug: 'acme' }, viewerRole: 'interviewer' };
     renderOverview();
     expect(screen.queryByLabelText('Edit posting')).toBeNull();
-    expect(screen.queryByText('Close posting')).toBeNull();
+    expect(screen.queryByText('Close applications')).toBeNull();
   });
 
-  it('shows Edit + Close posting for a Member', () => {
+  it('shows Edit + Close applications for a Member', () => {
     viewer = { company: { slug: 'acme' }, viewerRole: 'member' };
     renderOverview();
     expect(screen.getByLabelText('Edit posting')).toBeTruthy();
-    expect(screen.getByText('Close posting')).toBeTruthy();
+    expect(screen.getByText('Close applications')).toBeTruthy();
   });
 });

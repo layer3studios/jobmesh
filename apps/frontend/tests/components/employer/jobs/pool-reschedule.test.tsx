@@ -170,11 +170,19 @@ describe('CancelInterviewDialog two paths', () => {
     expect(screen.getByText('This interview is scheduled for today. Are you sure you want to cancel?')).toBeTruthy();
   });
 
-  it('a past interview has no Cancel button', () => {
-    renderSection(interview({ startAtUtc: '2020-01-01T09:30:00.000Z' }));
+  it('an interview that has started has no Cancel or Reschedule button', () => {
+    const fiveMinutesAgo = new Date(Date.now() - 5 * 60_000).toISOString();
+    renderSection(interview({ startAtUtc: fiveMinutesAgo, durationMinutes: 45 }));
     expect(screen.queryByText('Cancel')).toBeNull();
     expect(screen.queryByText('Reschedule')).toBeNull();
     expect(screen.getByText("This interview's time has passed.")).toBeTruthy();
+  });
+
+  it('an interview that has ended asks for feedback instead', () => {
+    renderSection(interview({ startAtUtc: '2020-01-01T09:30:00.000Z' }));
+    expect(screen.queryByText('Cancel')).toBeNull();
+    expect(screen.queryByText('Reschedule')).toBeNull();
+    expect(screen.getByText(/How did/)).toBeTruthy();
   });
 });
 
@@ -194,12 +202,12 @@ describe('close posting warning', () => {
       { ...poolTime('b2', '2030-08-04T04:00:00.000Z'), status: 'booked' },
     ]);
     render(<ToastProvider><PostingOverview posting={posting} onReload={async () => {}} /></ToastProvider>);
-    fireEvent.click(screen.getByText('Close posting'));
+    fireEvent.click(screen.getByText('Close applications'));
     await waitFor(() => expect(screen.getByText('2 scheduled interviews will be cancelled and candidates will be notified.')).toBeTruthy());
     cleanup();
     listInterviewTimes.mockResolvedValue([]);
     render(<ToastProvider><PostingOverview posting={posting} onReload={async () => {}} /></ToastProvider>);
-    fireEvent.click(screen.getByText('Close posting'));
+    fireEvent.click(screen.getByText('Close applications'));
     await waitFor(() => expect(screen.getByText('Close this posting?')).toBeTruthy());
     expect(screen.queryByText(/will be cancelled and candidates/)).toBeNull();
   });

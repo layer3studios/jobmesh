@@ -1,5 +1,5 @@
 // FILE: tests/components/employer/jobs/detail-tabs.test.tsx
-// Tab order (Overview | Pipeline | Ranked | Settings), default tab, ?tab=
+// Tab order (Overview | Pipeline | Ranked | Discover | Settings), default tab, ?tab=
 // deep-link stability, and the Settings low-pool badge.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, cleanup } from '@testing-library/react';
@@ -17,6 +17,7 @@ vi.mock('@/components/employer/jobs/PostingOverview', () => ({ default: () => <d
 vi.mock('@/components/employer/jobs/DetailSettings', () => ({ default: () => <div>settings-body</div> }));
 vi.mock('@/components/employer/jobs/PipelineTab', () => ({ default: () => <div>pipeline-body</div> }));
 vi.mock('@/components/employer/jobs/RankedTab', () => ({ default: () => <div>ranked-body</div> }));
+vi.mock('@/components/employer/jobs/DiscoverTab', () => ({ default: () => <div>discover-body</div> }));
 
 const getEmployerPosting = vi.fn();
 vi.mock('@/api/employer-jobs-api', async (importOriginal) => {
@@ -45,11 +46,11 @@ beforeEach(() => {
 });
 
 describe('PostingDetail tabs', () => {
-  it('orders tabs Overview | Pipeline | Ranked | Settings, defaulting to Overview', async () => {
+  it('orders tabs Overview | Pipeline | Ranked | Discover | Settings, defaulting to Overview', async () => {
     const { container } = render(<PostingDetail postingId="p1" />);
-    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(5));
     const labels = screen.getAllByRole('tab').map((tab) => tab.textContent);
-    expect(labels).toEqual(['Overview', 'Pipeline', 'Ranked', 'Settings']);
+    expect(labels).toEqual(['Overview', 'Pipeline', 'Ranked', 'Discover', 'Settings']);
     expect(screen.getByText('overview-body')).toBeTruthy();
     // The page shell owns width and padding now (sprint 7 item 2): this is a
     // data-dense working surface, so it takes the WIDE width rather than the
@@ -69,19 +70,19 @@ describe('PostingDetail tabs', () => {
   it('shows a "0" badge on Settings when the pool is empty, none at 2+', async () => {
     getInterviewTimeCount.mockResolvedValue({ availableCount: 0 });
     render(<PostingDetail postingId="p1" />);
-    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(4));
-    await waitFor(() => expect(screen.getAllByRole('tab')[3].textContent).toBe('Settings0'));
+    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(5));
+    await waitFor(() => expect(screen.getAllByRole('tab')[4].textContent).toBe('Settings0'));
     cleanup();
     getInterviewTimeCount.mockResolvedValue({ availableCount: 3 });
     render(<PostingDetail postingId="p1" />);
-    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(4));
-    expect(screen.getAllByRole('tab')[3].textContent).toBe('Settings');
+    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(5));
+    expect(screen.getAllByRole('tab')[4].textContent).toBe('Settings');
   });
 
   it('shows an amber "1" badge at one remaining time', async () => {
     getInterviewTimeCount.mockResolvedValue({ availableCount: 1 });
     render(<PostingDetail postingId="p1" />);
-    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(4));
-    await waitFor(() => expect(screen.getAllByRole('tab')[3].textContent).toBe('Settings1'));
+    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(5));
+    await waitFor(() => expect(screen.getAllByRole('tab')[4].textContent).toBe('Settings1'));
   });
 });

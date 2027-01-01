@@ -3,6 +3,13 @@ import { render, screen, cleanup } from '@testing-library/react';
 import { ToastProvider } from '@/components/ui';
 import RankedTab from '@/components/employer/jobs/RankedTab';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/employer/jobs/p1',
+  useSearchParams: () => new URLSearchParams(),
+  useParams: () => ({ postingId: 'p1' }),
+}));
+
 let viewer: { viewerRole: string | null; viewerCanArchiveApplicants: boolean };
 vi.mock('@/context/employer/EmployerContext', () => ({ useEmployer: () => viewer }));
 

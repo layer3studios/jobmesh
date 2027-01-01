@@ -117,7 +117,7 @@ describe('ScheduleInterviewModal', () => {
   it('typing multi-character text into the phone field keeps focus and the full string', async () => {
     renderModal();
     fireEvent.click(screen.getByLabelText('Phone call'));
-    const phoneField = screen.getByLabelText('Phone number to call') as HTMLInputElement;
+    const phoneField = screen.getByLabelText('Phone number') as HTMLInputElement;
     await userEvent.type(phoneField, '+91 98765 43210');
     expect(phoneField.value).toBe('+91 98765 43210');
     expect(document.activeElement).toBe(phoneField);

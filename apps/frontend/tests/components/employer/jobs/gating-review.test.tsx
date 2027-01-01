@@ -3,6 +3,13 @@ import { render, screen, cleanup } from '@testing-library/react';
 import ApplicantReviewPanel from '@/components/employer/jobs/ApplicantReviewPanel';
 import type { Stage } from '@/types/employer-applicants';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/employer/jobs/p1',
+  useSearchParams: () => new URLSearchParams(),
+  useParams: () => ({ postingId: 'p1' }),
+}));
+
 let viewer: { viewerRole: string | null; viewerCanMoveApplicants: boolean; viewerCanArchiveApplicants: boolean };
 vi.mock('@/context/employer/EmployerContext', () => ({ useEmployer: () => viewer }));
 

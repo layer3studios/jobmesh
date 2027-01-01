@@ -60,6 +60,12 @@ function renderPage(props: {
   );
 }
 
+/** The row's actions live behind one "…" menu. */
+function chooseRowAction(label: string) {
+  fireEvent.click(screen.getByRole('button', { name: /^Actions/ }));
+  fireEvent.click(screen.getByText(label, { selector: '[role="menuitem"]' }));
+}
+
 const statusCell = () => screen.getByText(/^(Active|Archived)$/);
 
 beforeEach(() => {
@@ -81,7 +87,7 @@ describe('archive is not optimistic', () => {
     renderPage();
     expect(statusCell().textContent).toBe('Active');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    chooseRowAction('Archive');
 
     await screen.findByText('This assignment is in use and cannot be archived.');
     expect(screen.getByText('Used by: Backend Engineer, Platform Engineer')).toBeTruthy();
@@ -100,7 +106,7 @@ describe('archive is not optimistic', () => {
     fireEvent.click(screen.getByLabelText('Show archived'));
     await waitFor(() => expect(listAssignments).toHaveBeenCalledWith({ includeArchived: true }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    chooseRowAction('Archive');
 
     // Request in flight: still Active. An optimistic implementation fails here.
     expect(statusCell().textContent).toBe('Active');
@@ -118,7 +124,7 @@ describe('archive is not optimistic', () => {
       throw new EmployerAssignmentsApiError(500, null, 'Server error');
     });
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    chooseRowAction('Archive');
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('error', 'Server error'));
     expect(statusCell().textContent).toBe('Active');
   });
@@ -135,7 +141,7 @@ describe('unarchive', () => {
       />,
     );
     fireEvent.click(screen.getByLabelText('Show archived'));
-    fireEvent.click(screen.getByRole('button', { name: 'Unarchive' }));
+    chooseRowAction('Unarchive');
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('success', 'Assignment restored.'));
   });
 });
@@ -175,7 +181,7 @@ describe('clone', () => {
     ]);
     renderPage({ usage: { a1: JOBS } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clone' }));
+    chooseRowAction('Clone');
     await waitFor(() => expect(cloneAssignment).toHaveBeenCalledWith('a1'));
     await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
     expect(screen.getByRole('heading', { name: 'Edit assignment' })).toBeTruthy();
@@ -208,7 +214,7 @@ describe('role gating on the page header', () => {
 describe('read-only detail view', () => {
   it('View renders the locked assignment as text, not as disabled inputs', async () => {
     renderPage({ usage: { a1: JOBS } });
-    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    chooseRowAction('View');
 
     const dialog = await screen.findByRole('dialog');
     // No form controls at all inside the locked view — that is the whole point.

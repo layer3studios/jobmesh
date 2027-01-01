@@ -159,14 +159,16 @@ describe('assignment submission prominence', () => {
   });
 });
 
-describe('tab order is unchanged', () => {
-  // The exact pre-change sequence, captured from the form before any fieldset
-  // existed. Grouping wraps these; it must never reorder them.
+describe('tab order', () => {
+  // Grouping into fieldsets wraps these; it must never reorder them. The two optional
+  // username fields came later and belong to "Your details", after Phone.
   const EXPECTED_TAB_ORDER = [
     'First name',
     'Last name',
     'Email',
     'Phone',
+    'LeetCode username',
+    'GitHub username',
     'Choose PDF',
     'Cover note',
   ];
@@ -184,7 +186,7 @@ describe('tab order is unchanged', () => {
       });
   }
 
-  it('walks the base fields in exactly the pre-change order on a plain posting', () => {
+  it('walks the base fields in the expected order on a plain posting', () => {
     const { container } = renderPlainPosting();
     const order = focusableLabels(container);
     expect(order.slice(0, EXPECTED_TAB_ORDER.length)).toEqual(EXPECTED_TAB_ORDER);

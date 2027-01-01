@@ -67,9 +67,9 @@ describe('Pipeline redesign', () => {
     const applied = screen.getByTestId('pipeline-column-s1').querySelector('header') as HTMLElement;
     const interview = screen.getByTestId('pipeline-column-s2').querySelector('header') as HTMLElement;
     const offer = screen.getByTestId('pipeline-column-s3').querySelector('header') as HTMLElement;
-    expect(applied.style.borderBottom).toContain('#1D9E75');
-    expect(interview.style.borderBottom).toContain('#BA7517');
-    expect(offer.style.borderBottom).toContain('#7F77DD');
+    expect(applied.style.borderBottom).toContain('var(--cat-green)');
+    expect(interview.style.borderBottom).toContain('var(--cat-amber)');
+    expect(offer.style.borderBottom).toContain('var(--cat-purple)');
   });
 
   it('count pills show the correct number per column', async () => {

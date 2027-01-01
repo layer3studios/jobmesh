@@ -21,6 +21,8 @@ vi.mock('recharts', () => {
 });
 
 import AdminAnalyticsClient from '@/app/(admin)/admin/(app)/analytics/AdminAnalyticsClient';
+// It loads its own data and has its own Retry; tests/components/admin covers it apart.
+vi.mock('@/app/(admin)/admin/(app)/analytics/parts/RetentionSection', () => ({ default: () => null }));
 import EmptyStateNotice from '@/app/(admin)/admin/(app)/analytics/parts/EmptyStateNotice';
 import { fetchAllAnalyticsBundles, AdminAnalyticsApiError } from '@/api/admin-analytics-api';
 
