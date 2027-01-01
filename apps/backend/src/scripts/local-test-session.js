@@ -1,8 +1,9 @@
 // FILE: src/scripts/local-test-session.js
 // Signs you in on your own computer without Google. Makes one test student, one company
-// and one admin, shows the employer side, and prints a line to paste in the browser console for each.
+// and one admin, and prints a line to paste in the browser console for each.
 //
 //   node src/scripts/local-test-session.js
+//   node src/scripts/local-test-session.js --with-employer-side     also shows the hidden employer side
 //
 // Refuses to run unless the database is on this computer and its name ends in "_test".
 
@@ -42,11 +43,13 @@ async function main() {
   const employer = await findOrCreateEmployerGoogleUser({ googleId: 'local-founder', email: 'founder@example.com', name: 'Test Founder', picture: null });
   if (!employer.companyId) await onboardEmployerCompany({ employerUserId: employer._id.toString(), name: 'Test Company' });
   const admin = await upsertAdminByEmail({ email: 'admin@example.com', role: 'super_admin', notes: 'Local test', invitedByAdminUserId: null });
-  await setFeatureFlag('employerSideEnabled', true, admin._id); // hidden until launch, and needed for /employer
+  // Hidden until launch, so it is switched on only when asked for, and off again otherwise.
+  const hasEmployerSide = process.argv.includes('--with-employer-side');
+  await setFeatureFlag('employerSideEnabled', hasEmployerSide, admin._id);
 
   console.log('Open http://localhost:3001, press F12, choose "Console", paste a line, then reload the page.');
   printCookie('Student', 'tj_token', { userId: seeker._id.toString(), email: seeker.email }, JWT_SECRET);
-  printCookie('Employer (then open /employer)', 'jm_employer_token', { employerUserId: employer._id.toString(), email: employer.email }, EMPLOYER_JWT_SECRET);
+  if (hasEmployerSide) printCookie('Employer (then open /employer)', 'jm_employer_token', { employerUserId: employer._id.toString(), email: employer.email }, EMPLOYER_JWT_SECRET);
   printCookie('Admin (then open /admin)', 'jm_admin_token', { adminUserId: admin._id.toString() }, JWT_SECRET);
 }
 

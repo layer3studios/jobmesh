@@ -49,16 +49,16 @@ $env:GOOGLE_CLIENT_ID = "local-test"
 node src/scripts/local-test-session.js
 ```
 
-It prints one line each for a student, an employer and an admin. Open http://localhost:3001, press F12,
+It prints one line each for a student and an admin. Open http://localhost:3001, press F12,
 choose Console, paste a line, press Enter and reload. (Chrome may first ask you to type `allow pasting`.)
-The Google button itself does not work here. The employer side is hidden until launch; this script turns
-it on in the test database, which can take a minute to show.
+The Google button itself does not work here. The employer side is hidden until launch. To see it, add
+`--with-employer-side` to the last command and wait a minute; run it without that to hide it again.
 
 | Open | What |
 |---|---|
 | http://localhost:3001 | website |
 | http://localhost:3001/jobs | jobs |
-| http://localhost:3001/employer | employer side, with the employer line |
+| http://localhost:3001/employer | employer side, only with `--with-employer-side` |
 | http://localhost:3001/admin | admin panel, with the admin line |
 | http://localhost:3000/api/health | backend status |
 | http://localhost:3000/api/seeker/jobs?country=IN&entryLevel=yes,unknown | jobs with the new filters |
