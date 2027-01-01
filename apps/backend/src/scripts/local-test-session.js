@@ -1,6 +1,7 @@
 // FILE: src/scripts/local-test-session.js
-// Signs you in on your own computer without Google. Makes one test student, one company
-// and one admin, and prints a line to paste in the browser console for each.
+// Signs you in on your own computer without Google. Makes one test student, one new
+// student without a resume, one company and one admin, and prints a line to paste in the
+// browser console for each.
 //
 //   node src/scripts/local-test-session.js
 //   node src/scripts/local-test-session.js --with-employer-side     also shows the hidden employer side
@@ -40,6 +41,7 @@ async function main() {
   assertLocalTestDatabase(MONGO_URI);
   const seeker = await findOrCreateGoogleUser({ googleId: 'local-student', email: 'student@example.com', name: 'Test Student', picture: null });
   await (await col('users')).updateOne({ _id: seeker._id, parsedProfile: null }, { $set: { parsedProfile: TEST_PROFILE } });
+  const newcomer = await findOrCreateGoogleUser({ googleId: 'local-newcomer', email: 'newcomer@example.com', name: 'New Student', picture: null });
   const employer = await findOrCreateEmployerGoogleUser({ googleId: 'local-founder', email: 'founder@example.com', name: 'Test Founder', picture: null });
   if (!employer.companyId) await onboardEmployerCompany({ employerUserId: employer._id.toString(), name: 'Test Company' });
   const admin = await upsertAdminByEmail({ email: 'admin@example.com', role: 'super_admin', notes: 'Local test', invitedByAdminUserId: null });
@@ -49,6 +51,7 @@ async function main() {
 
   console.log('Open http://localhost:3001, press F12, choose "Console", paste a line, then reload the page.');
   printCookie('Student', 'tj_token', { userId: seeker._id.toString(), email: seeker.email }, JWT_SECRET);
+  printCookie('New student, no resume yet', 'tj_token', { userId: newcomer._id.toString(), email: newcomer.email }, JWT_SECRET);
   if (hasEmployerSide) printCookie('Employer (then open /employer)', 'jm_employer_token', { employerUserId: employer._id.toString(), email: employer.email }, EMPLOYER_JWT_SECRET);
   printCookie('Admin (then open /admin)', 'jm_admin_token', { adminUserId: admin._id.toString() }, JWT_SECRET);
 }
