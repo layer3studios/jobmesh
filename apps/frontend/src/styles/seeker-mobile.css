@@ -196,6 +196,5 @@
   .ed__note-btn { min-height: 40px; padding: 10px 14px; }
 }
 
-/* The server draws the desktop top bar for everyone. Hidden here as well, because one
-   frame of it is wider than a phone and the browser then reports that width for good. */
+/* The server draws the desktop top bar for everyone; one frame of it widens a phone page for good. */
 @media (max-width: 767px) { .an-nav .an-wide { display: none !important; } }

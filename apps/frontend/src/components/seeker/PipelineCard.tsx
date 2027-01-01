@@ -46,7 +46,6 @@ export default function PipelineCard({
   const stageKey = (STAGES[stage as StageName] ? stage : 'applied') as StageName;
   const cfg = STAGES[stageKey];
 
-
   return (
     <div style={{
       padding: '12px 14px',
@@ -89,16 +88,13 @@ export default function PipelineCard({
         width: isMobile ? '100%' : 'auto',
         justifyContent: isMobile ? 'space-between' : 'flex-end',
       }}>
-        <div style={{ position: 'relative' }}>
+        <div style={{ position: 'relative' }} onKeyDown={(event) => { if (event.key === 'Escape') setMenuOpen(false); }}>
           <button
             onClick={() => setMenuOpen(v => !v)}
             aria-expanded={menuOpen}
             aria-label={`Stage: ${cfg.label}. Change`}
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '5px 10px',
+              display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px',
               borderRadius: 999,
               border: '1px solid transparent',
               fontFamily: 'inherit',

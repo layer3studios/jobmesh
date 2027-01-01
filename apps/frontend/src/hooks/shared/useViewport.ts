@@ -18,6 +18,8 @@ import { BREAKPOINTS } from '../../theme/tokens';
  *  which then narrows on hydration, rather than flashing a mobile shell on a laptop. */
 const SERVER_WIDTH = BREAKPOINTS.wide;
 const SERVER_HEIGHT = 720;
+/** Wider than any scrollbar: a bigger gap means the phone is zoomed out, see readViewport. */
+const SCROLLBAR_ALLOWANCE = 24;
 
 export interface Viewport {
   /** Window width in pixels. */
@@ -34,7 +36,12 @@ export interface Viewport {
 
 function readViewport(): { w: number; h: number } {
   if (typeof window === 'undefined') return { w: SERVER_WIDTH, h: SERVER_HEIGHT };
-  return { w: window.innerWidth, h: window.innerHeight };
+  // A phone zooms out to show a page that is wider than its screen, and the server's
+  // desktop layout is, for its first frames. innerWidth then says 1080 on a 360 phone, no
+  // resize follows, and the desktop header would stay. The layout width does not change.
+  const layoutWidth = document.documentElement.clientWidth;
+  const isZoomedOut = layoutWidth > 0 && window.innerWidth - layoutWidth > SCROLLBAR_ALLOWANCE;
+  return { w: isZoomedOut ? layoutWidth : window.innerWidth, h: window.innerHeight };
 }
 
 export function useViewport(): Viewport {
