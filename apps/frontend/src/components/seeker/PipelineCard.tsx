@@ -22,6 +22,7 @@ interface PipelineCardProps {
   appliedAt: string;
   isListingActive: boolean;
   onStageChange: (jobId: string, newStage: string) => void;
+  onOpenDetails: () => void;
 }
 
 function relativeTime(dateStr: string): string {
@@ -38,7 +39,7 @@ function relativeTime(dateStr: string): string {
 
 export default function PipelineCard({
   jobId, jobTitle, company, location, department,
-  applicationURL, stage, stageUpdatedAt, appliedAt, isListingActive, onStageChange,
+  applicationURL, stage, stageUpdatedAt, appliedAt, isListingActive, onStageChange, onOpenDetails,
 }: PipelineCardProps) {
   const { isMobile } = useViewport();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -91,6 +92,8 @@ export default function PipelineCard({
         <div style={{ position: 'relative' }}>
           <button
             onClick={() => setMenuOpen(v => !v)}
+            aria-expanded={menuOpen}
+            aria-label={`Stage: ${cfg.label}. Change`}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -163,6 +166,18 @@ export default function PipelineCard({
         }}>
           <Clock size={10} /> {relativeTime(stageUpdatedAt || appliedAt)}
         </span>
+
+        <button
+          type="button"
+          onClick={onOpenDetails}
+          aria-label={`Details of ${jobTitle}`}
+          style={{
+            height: 26, padding: '0 9px', borderRadius: 7, border: '1px solid var(--border)', background: 'transparent',
+            fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 500, color: 'var(--ink-muted)', cursor: 'pointer', flexShrink: 0,
+          }}
+        >
+          Details
+        </button>
 
         {applicationURL && (
           <a

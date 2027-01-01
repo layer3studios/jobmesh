@@ -24,9 +24,11 @@ export interface CompanyGroup {
 }
 
 const STAGE_PRIORITY: Record<string, number> = {
-  screening: 0, interview: 1, offer: 2, applied: 3,
-  accepted: 4, rejected: 5, ghosted: 6,
+  screening: 0, assessment: 1, interview: 2, offer: 3, applied: 4,
+  accepted: 5, rejected: 6, ghosted: 7, withdrawn: 8,
 };
+const ACTIVE_STAGES = ['screening', 'assessment', 'interview', 'offer'];
+const CLOSED_STAGES = ['rejected', 'ghosted', 'withdrawn'];
 
 export function groupByCompany(jobs: PipelineJob[]): CompanyGroup[] {
   const map = new Map<string, PipelineJob[]>();
@@ -43,7 +45,7 @@ export function groupByCompany(jobs: PipelineJob[]): CompanyGroup[] {
     for (const j of groupJobs) {
       const s = j.stage || 'applied';
       stageCounts[s] = (stageCounts[s] || 0) + 1;
-      if (s === 'screening' || s === 'interview' || s === 'offer') hasActive = true;
+      if (ACTIVE_STAGES.includes(s)) hasActive = true;
       const t1 = new Date(j.stageUpdatedAt).getTime();
       const t2 = new Date(j.appliedAt).getTime();
       const t = Math.max(isNaN(t1) ? 0 : t1, isNaN(t2) ? 0 : t2);
@@ -60,8 +62,8 @@ export function groupByCompany(jobs: PipelineJob[]): CompanyGroup[] {
     groups.push({ company: groupJobs[0].company || 'Unknown', jobs: groupJobs, stageCounts, hasActive, latestActivity, bestStage });
   }
   groups.sort((a, b) => {
-    const aAllDead = a.jobs.every(j => j.stage === 'ghosted' || j.stage === 'rejected');
-    const bAllDead = b.jobs.every(j => j.stage === 'ghosted' || j.stage === 'rejected');
+    const aAllDead = a.jobs.every(j => CLOSED_STAGES.includes(j.stage));
+    const bAllDead = b.jobs.every(j => CLOSED_STAGES.includes(j.stage));
     if (aAllDead !== bAllDead) return aAllDead ? 1 : -1;
     if (a.hasActive !== b.hasActive) return a.hasActive ? -1 : 1;
     return b.latestActivity - a.latestActivity;

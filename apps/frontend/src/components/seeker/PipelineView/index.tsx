@@ -11,9 +11,10 @@ export type { PipelineJob };
 interface Props {
   jobs: PipelineJob[];
   onStageChange: (jobId: string, newStage: string) => void;
+  onOpenDetails: (job: PipelineJob) => void;
 }
 
-export default function PipelineView({ jobs, onStageChange }: Props) {
+export default function PipelineView({ jobs, onStageChange, onOpenDetails }: Props) {
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -55,6 +56,7 @@ export default function PipelineView({ jobs, onStageChange }: Props) {
             isOpen={expanded.has(g.company)}
             onToggle={() => toggle(g.company)}
             onStageChange={onStageChange}
+            onOpenDetails={onOpenDetails}
           />
         ))}
       </div>

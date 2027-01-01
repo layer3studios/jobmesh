@@ -5,7 +5,7 @@ import { forwardRef } from 'react';
 import type { InputHTMLAttributes, ReactNode } from 'react';
 import { fieldBaseStyle, focusHandlers, FieldShell } from './forms';
 
-type InputType = 'text' | 'email' | 'password' | 'number' | 'search';
+type InputType = 'text' | 'email' | 'password' | 'number' | 'search' | 'date' | 'datetime-local';
 
 interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
   type?: InputType;

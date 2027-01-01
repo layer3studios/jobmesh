@@ -3,24 +3,26 @@
 import { ChevronDown } from 'lucide-react';
 import PipelineCard, { STAGES, STAGE_ORDER } from '../PipelineCard';
 import CompanyLogo from '../CompanyLogo';
-import type { CompanyGroup } from './group-by-company';
+import type { CompanyGroup, PipelineJob } from './group-by-company';
 
 interface Props {
   group: CompanyGroup;
   isOpen: boolean;
   onToggle: () => void;
   onStageChange: (jobId: string, newStage: string) => void;
+  onOpenDetails: (job: PipelineJob) => void;
 }
 
-export default function GroupCard({ group, isOpen, onToggle, onStageChange }: Props) {
+export default function GroupCard({ group, isOpen, onToggle, onStageChange, onOpenDetails }: Props) {
   return (
     <div style={{
       background: 'var(--surface)',
       border: '1px solid var(--border)',
-      borderRadius: 12, overflow: 'hidden',
+      borderRadius: 12,
     }}>
       <button
         onClick={onToggle}
+        aria-expanded={isOpen}
         style={{
           display: 'flex', alignItems: 'center', gap: 12,
           width: '100%', padding: '12px 14px',
@@ -58,7 +60,7 @@ export default function GroupCard({ group, isOpen, onToggle, onStageChange }: Pr
       {isOpen && (
         <div style={{ borderTop: '1px solid var(--border)', padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {group.jobs.map(j => (
-            <PipelineCard key={j.jobId} {...j} onStageChange={onStageChange} />
+            <PipelineCard key={j.jobId} {...j} onStageChange={onStageChange} onOpenDetails={() => onOpenDetails(j)} />
           ))}
         </div>
       )}

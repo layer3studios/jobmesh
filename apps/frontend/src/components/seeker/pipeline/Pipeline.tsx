@@ -14,6 +14,9 @@ import { STAGES, STAGE_ORDER, type StageName } from '../pipeline-stages';
 import type { AppliedJobDetail } from '../../../types';
 import { BRAND } from '../../../theme/brand';
 import { EdSection } from '../today/shared';
+import ApplicationDrawer from '../tracker/ApplicationDrawer';
+import DueFollowUps from '../tracker/DueFollowUps';
+import { usePipelineTracker } from '../tracker/usePipelineTracker';
 
 /** The funnel as a strip of stages: a running number, the stage, and its count in the serif. */
 function StageStrip({ counts, total }: { counts: Record<string, number>; total: number }) {
@@ -38,6 +41,7 @@ function StageStrip({ counts, total }: { counts: Record<string, number>; total: 
 
 export default function Pipeline() {
   const { currentUser, appliedJobs, updateStage } = useSeeker();
+  const tracker = usePipelineTracker(appliedJobs);
   const [details, setDetails] = useState<AppliedJobDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,15 +64,15 @@ export default function Pipeline() {
 
   const stageCounts = useMemo(() => {
     const c: Record<string, number> = {};
-    for (const d of details) { const s = d.stage || 'applied'; c[s] = (c[s] || 0) + 1; }
+    for (const d of details) { const s = tracker.stageOf(d.jobId) ?? d.stage ?? 'applied'; c[s] = (c[s] || 0) + 1; }
     return c;
-  }, [details]);
+  }, [details, tracker.stageOf]);
 
   const jobs: PipelineJob[] = useMemo(() => details.map(d => ({
     jobId: d.jobId, jobTitle: d.jobTitle, company: d.company, applicationURL: d.applicationURL,
-    location: d.location, department: d.department, stage: d.stage, stageUpdatedAt: d.stageUpdatedAt,
+    location: d.location, department: d.department, stage: tracker.stageOf(d.jobId) ?? d.stage, stageUpdatedAt: d.stageUpdatedAt,
     appliedAt: d.appliedAt, isListingActive: d.isListingActive,
-  })), [details]);
+  })), [details, tracker.stageOf]);
 
   const companies = useMemo(() => new Set(details.map(d => d.company)).size, [details]);
   const interviews = (stageCounts.screening || 0) + (stageCounts.interview || 0);
@@ -114,7 +118,13 @@ export default function Pipeline() {
             )}
           </EdSection>
 
-          <EdSection id="pipeline" number="02" kicker="By company" title="Every application" link={{ label: 'Browse roles', to: '/jobs' }}>
+          {tracker.dueApplications.length > 0 && (
+            <EdSection id="follow-ups" number="02" kicker="Follow up" title="Time to write again" link={{ label: 'Email reminders', to: '/alerts#reminders' }}>
+              <DueFollowUps applications={tracker.dueApplications} onOpen={tracker.open} />
+            </EdSection>
+          )}
+
+          <EdSection id="pipeline" number={tracker.dueApplications.length > 0 ? '03' : '02'} kicker="By company" title="Every application" link={{ label: 'Browse roles', to: '/jobs' }}>
             {loading ? (
               <div style={{ display: 'grid', gap: 8, paddingTop: 14 }} aria-busy="true">
                 {Array(5).fill(0).map((_, i) => <div key={i} className="skeleton" style={{ height: 64, borderRadius: 11, opacity: 1 - i * 0.15 }} />)}
@@ -126,10 +136,13 @@ export default function Pipeline() {
                 <Button variant="secondary" size="sm" onClick={() => setAttempt(a => a + 1)} iconLeft={<RefreshCw size={13} />}>Try again</Button>
               </div>
             ) : (
-              <div style={{ paddingTop: 14 }}><PipelineView jobs={jobs} onStageChange={updateStage} /></div>
+              <div style={{ paddingTop: 14 }}><PipelineView jobs={jobs} onStageChange={updateStage} onOpenDetails={tracker.open} /></div>
             )}
           </EdSection>
         </div>
+      )}
+      {tracker.openedApplication && (
+        <ApplicationDrawer jobId={tracker.openedApplication.jobId} title={tracker.openedApplication.jobTitle} onClose={tracker.close} onChanged={tracker.replace} />
       )}
     </SeekerWorkspace>
   );
