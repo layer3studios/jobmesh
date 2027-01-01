@@ -92,8 +92,9 @@ After you change a file, stop that window with Ctrl+C and start it again.
 If Google says *origin not allowed*, check the two origins from step 1. A change there can take some minutes.
 
 **AI**
-1. Open http://localhost:3001/profile, upload your resume and give consent. Without a key this step fails.
-2. Open a job and try the suggested fixes, then *Email this company*.
+1. Open http://localhost:3001/profile, upload a resume and give consent. Without a key this step fails. Use a
+   made-up resume if your key is on the free plan: Google may use what free keys send to improve its products.
+2. Open a job and choose *Suggest fixes*, then *Email this company*.
 3. Open http://localhost:3001/pipeline, then *Details* on an application, and *Show questions to prepare*.
 4. The rule-based answer shows at once. The AI answer appears in the same place when it is ready.
 
@@ -101,9 +102,10 @@ If Google says *origin not allowed*, check the two origins from step 1. A change
 
 **Email**
 1. On http://localhost:3001/alerts make a wide alert, for example one country, and set the time to the next full hour.
-2. Look at the preview first. An alert with no new matches sends nothing.
+2. Look at the preview first. An alert with no new matches sends nothing, and the test jobs count as
+   new for 14 days after they were collected.
 3. Leave the backend running. The email leaves within five minutes after that hour.
-4. Use the unsubscribe link in it. The alert must then show as off.
+4. Open the unsubscribe link in it on this laptop: it points to `localhost`. The alert must then show as off.
 
 The backend window prints `[user-email] sent 1 email(s)`. If not, look at *Logs* on resend.com.
 

@@ -15,7 +15,7 @@ Work happens on `feat/web-screens`, made from `dev` (2db0396). Only the test dat
 | 9. Worldwide wording, privacy notice message | done: `theme/copy-seeker*.ts`, structured data, `/tech-jobs` pages now count Indian jobs only, `legal/PrivacyUpdateMessage.tsx` |
 | `/employer/login` hidden by the flag | done: one check in `app/(employer)/employer/layout.tsx` covers every employer page |
 | 32 old frontend tests | fixed, none deleted: each expected an older screen or lacked a mock |
-| Before / after screenshots | "before" taken on 2db0396, desktop and 360 px |
+| Before / after screenshots | done on two production builds (2db0396 and this branch), dark, 1280 and 360 px: only the added links, filters, facts, sections and wording differ |
 | docs/test-with-real-keys.md | done |
 
 ## Where things are
@@ -31,3 +31,6 @@ Work happens on `feat/web-screens`, made from `dev` (2db0396). Only the test dat
 
 - "New this week" now asks the server. Before, it hid jobs older than 3 days from the loaded page only.
 - Pay is a yearly amount in a chosen currency. Older links with `salMin`/`salMax` (lakh rupees) still work.
+- Two older faults were fixed on the way: a phone could keep the computer menu (`useViewport`), and a "not found" page
+  switched a dark site to light for good (`ThemeProvider`).
+- The admin panel has no phone menu and is wider than a phone. It was so before; not part of this work.

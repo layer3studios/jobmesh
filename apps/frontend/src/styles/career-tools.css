@@ -48,7 +48,7 @@
 /* ── Explore: map, places ──────────────────────────────────────────────── */
 .ex-crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; color: var(--ink-muted); margin-right: auto; }
 .ex-crumbs b { color: var(--ink); font-weight: 600; }
-.ex-map { position: relative; margin-top: 18px; height: clamp(280px, 52vh, 480px); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--paper-2); }
+.ex-map { position: relative; isolation: isolate; margin-top: 18px; height: clamp(280px, 52vh, 480px); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--paper-2); }
 /* Two classes, because MapLibre sets its own position on the same element. */
 .ex-map .ex-map__canvas { position: absolute; inset: 0; }
 .ex-map__status { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; font-size: 13.5px; color: var(--ink-muted); }

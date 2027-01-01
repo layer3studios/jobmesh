@@ -57,7 +57,7 @@ export default function TopNav(p: Props) {
       aria-current={active(item.to) ? 'page' : undefined}
       style={{
         display: 'inline-flex', alignItems: 'center',
-        padding: '8px 12px',
+        padding: p.isCompact ? '8px 9px' : '8px 12px',
         textDecoration: 'none', fontSize: 14,
         fontWeight: 500,
         color: active(item.to) ? 'var(--ink)' : 'var(--ink-muted)',
@@ -102,7 +102,7 @@ export default function TopNav(p: Props) {
             title="Your pipeline"
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 10,
-              height: 36, padding: '0 12px', borderRadius: 8, textDecoration: 'none',
+              height: 36, padding: '0 12px', borderRadius: 8, textDecoration: 'none', whiteSpace: 'nowrap',
               border: '1px solid var(--border)', color: 'var(--ink-muted)',
               fontFamily: MONO, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase',
             }}
