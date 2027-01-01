@@ -5,7 +5,7 @@ Work happens on `feat/web-screens`, made from `dev` (2db0396). Only the test dat
 | Part | State |
 | --- | --- |
 | 1. Job filters and proof labels | done |
-| 2. Job alerts | |
+| 2. Job alerts | done: `/alerts`, "Save as alert" on the jobs page, reminder emails |
 | 3. Opportunities page | |
 | 4. Resume match | |
 | 5. Email this company | |
@@ -23,6 +23,9 @@ Work happens on `feat/web-screens`, made from `dev` (2db0396). Only the test dat
 - Filters: `components/seeker/dashboard/` holds the logic (`filter-state`, `filter-options`, `filter-groups`, `feed-query`);
   `DashboardFilterBar`, `DashboardMorePanel` and `DashboardFilterSheet*` only draw it.
 - Facts of a job in words: `components/seeker/JobDetailPanel/job-fact-text.ts`. Unknown is null there and "Not stated" on the page.
+
+- Alerts: `components/seeker/alerts/`. `criteria-from-filters.ts` turns jobs filters into an alert and names what does not fit.
+- New API calls go through `api/seeker-request.ts`; pages load with `hooks/shared/useLoad.ts`; rows and forms use `styles/career-tools.css` (`ct-`).
 
 ## Decisions
 

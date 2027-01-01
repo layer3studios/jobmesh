@@ -9,6 +9,7 @@
 import DashboardSearchBar from '../DashboardSearchBar';
 import DashboardMobileFilters from '../DashboardMobileFilters';
 import DashboardFilterBar from '../DashboardFilterBar';
+import SaveAlertButton from '../alerts/SaveAlertButton';
 import ActiveChips from './ActiveChips';
 import { ROLE_OPTIONS, EXPERIENCE_OPTIONS, desktopSelectStyle } from './constants';
 import type { DashboardFilters } from './useDashboardFilters';
@@ -25,6 +26,7 @@ interface Props {
 export default function DashboardControls({
   isMobile, f, facets, hasSkills, onOpenMobileFilters,
 }: Props) {
+  const hasSomethingToSave = f.chips.length > 0 || f.search !== '';
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
       <DashboardSearchBar
@@ -56,6 +58,7 @@ export default function DashboardControls({
         chips={f.chips}
         onRemove={chip => f.setFilters(chip.patch)}
         onClearAll={f.clearAll}
+        action={hasSomethingToSave ? <SaveAlertButton filters={f.filters} /> : undefined}
       />
     </div>
   );

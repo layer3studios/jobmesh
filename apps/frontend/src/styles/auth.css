@@ -25,7 +25,8 @@
   padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
 }
 .auth-card {
-  width: 100%; max-width: 440px; border-radius: 22px; padding: 28px 22px 24px;
+  /* min-width: the Google button starts out wider than a phone and would stretch the card. */
+  width: 100%; min-width: 0; max-width: 440px; border-radius: 22px; padding: 28px 22px 24px;
   animation: auth-card-in 520ms var(--ease-out) both; animation-delay: 80ms;
 }
 @keyframes auth-card-in { from { opacity: 0; transform: translateY(10px) scale(0.985); } }
@@ -45,7 +46,7 @@
 .auth-title { font-size: clamp(1.9rem, 4vw, 2.4rem); font-weight: 400; color: var(--ink); letter-spacing: -0.04em; line-height: 1.05; margin-bottom: 10px; }
 .auth-lede { font-size: 14px; color: var(--ink-muted); line-height: 1.55; margin-bottom: 24px; max-width: 34ch; }
 
-.auth-google { display: flex; justify-content: center; min-height: 44px; margin-bottom: 18px; }
+.auth-google { display: flex; justify-content: center; overflow: hidden; min-height: 44px; margin-bottom: 18px; }
 .auth-google__wait {
   display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px;
   font-size: 13px; color: var(--ink-muted); border: 1px solid var(--border); border-radius: 10px;

@@ -6,7 +6,7 @@
 // keys walk the items. Order: the person, then where they go most.
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { LogOut, BookOpen, BarChart3, UserRound } from 'lucide-react';
+import { LogOut, BellRing, BookOpen, BarChart3, UserRound } from 'lucide-react';
 import { Z } from '@/theme/tokens';
 
 interface User { name: string; email: string; picture?: string; }
@@ -102,13 +102,16 @@ export default function UserMenu({ user, open, onToggle, onClose, onOpenSkillsEd
           <Link href="/pipeline" role="menuitem" className="um-item" onClick={onClose} style={{ '--i': 1 } as React.CSSProperties}>
             <BarChart3 size={15} /> My pipeline
           </Link>
-          <button type="button" role="menuitem" className="um-item" onClick={() => { onClose(); onOpenSkillsEditor(); }} style={{ '--i': 2 } as React.CSSProperties}>
+          <Link href="/alerts" role="menuitem" className="um-item" onClick={onClose} style={{ '--i': 2 } as React.CSSProperties}>
+            <BellRing size={15} /> Job alerts
+          </Link>
+          <button type="button" role="menuitem" className="um-item" onClick={() => { onClose(); onOpenSkillsEditor(); }} style={{ '--i': 3 } as React.CSSProperties}>
             <BookOpen size={15} /> My skills
           </button>
 
           <div className="um-rule" />
 
-          <button type="button" role="menuitem" className="um-item um-item--quiet" onClick={() => { onClose(); onLogout(); }} style={{ '--i': 3 } as React.CSSProperties}>
+          <button type="button" role="menuitem" className="um-item um-item--quiet" onClick={() => { onClose(); onLogout(); }} style={{ '--i': 4 } as React.CSSProperties}>
             <LogOut size={15} /> Sign out
           </button>
         </div>

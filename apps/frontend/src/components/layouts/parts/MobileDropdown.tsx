@@ -1,6 +1,7 @@
 'use client';
 // FILE: src/components/layouts/parts/MobileDropdown.tsx
-import { LogOut, BookOpen } from 'lucide-react';
+import Link from 'next/link';
+import { LogOut, BarChart3, BellRing, BookOpen } from 'lucide-react';
 import { mobileMenuButton } from './types';
 
 interface User { name: string; email: string; picture?: string; }
@@ -43,6 +44,12 @@ export default function MobileDropdown({ user, todayCount, streak, onClose, onOp
           onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
         />
       </div>
+      <Link href="/pipeline" onClick={onClose} style={{ ...mobileMenuButton, textDecoration: 'none' }}>
+        <BarChart3 size={15} /> My pipeline
+      </Link>
+      <Link href="/alerts" onClick={onClose} style={{ ...mobileMenuButton, textDecoration: 'none' }}>
+        <BellRing size={15} /> Job alerts
+      </Link>
       <button onClick={() => { onClose(); onOpenSkillsEditor(); }} style={mobileMenuButton}>
         <BookOpen size={15} /> My skills
       </button>

@@ -1,0 +1,30 @@
+/* FILE: src/styles/career-tools.css
+   Rows and small pieces shared by the alerts, opportunities, tracker, match and
+   explore screens. Same hairline grammar as today.css: type on the page, a rule
+   between rows, no new colours. */
+
+.ct-skeleton { display: grid; gap: 8px; padding-top: 14px; }
+
+/* ── Row: what it is on the left, what you can do on the right ─────────── */
+.ct-list { list-style: none; margin: 0; padding: 0; }
+.ct-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 18px 0; border-bottom: 1px solid var(--border); }
+.ct-row__main { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ct-row__title { font-size: 15px; font-weight: 600; color: var(--ink); line-height: 1.35; overflow-wrap: anywhere; }
+.ct-row__title a { color: inherit; text-decoration: none; }
+.ct-row__title a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ct-row__text { font-size: 13.5px; line-height: 1.55; color: var(--ink-muted); overflow-wrap: anywhere; }
+.ct-row__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ct-row[data-quiet="true"] .ct-row__title { color: var(--ink-muted); }
+
+.ct-meta { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; font-family: var(--font-jetbrains-mono), ui-monospace, monospace; font-size: 11px; letter-spacing: 0.04em; color: var(--ink-muted); }
+.ct-meta b { font-weight: 500; color: var(--ink); }
+.ct-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-tag { font-size: 12px; line-height: 1.4; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--ink-2); overflow-wrap: anywhere; }
+.ct-note { font-size: 13px; line-height: 1.55; color: var(--ink-muted); }
+.ct-note a, .ct-link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── Form grid ─────────────────────────────────────────────────────────── */
+.ct-form { display: grid; gap: 14px; }
+.ct-form__pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@media (min-width: 520px) { .ct-form__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ct-box { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--glass-card); display: grid; gap: 6px; }
