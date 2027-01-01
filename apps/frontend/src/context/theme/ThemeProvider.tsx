@@ -20,12 +20,18 @@ export const THEME_STORAGE_KEY = 'jm-theme';
 
 const Ctx = createContext<ThemeCtx>({ mode: 'light', toggle: () => {}, isDark: false });
 
+const isMode = (value: string | null): value is Mode => value === 'dark' || value === 'light';
+
 function readInitialMode(): Mode {
-  if (typeof document !== 'undefined') {
-    const attr = document.documentElement.getAttribute('data-theme');
-    if (attr === 'dark' || attr === 'light') return attr;
-  }
-  return 'light';
+  const shownMode = document.documentElement.getAttribute('data-theme');
+  if (isMode(shownMode)) return shownMode;
+  // A "not found" decided on the server arrives without the inline script, so without the
+  // attribute. Same rule as that script: the saved choice, else dark.
+  try {
+    const savedMode = localStorage.getItem(THEME_STORAGE_KEY);
+    if (isMode(savedMode)) return savedMode;
+  } catch { /* storage blocked */ }
+  return 'dark';
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
