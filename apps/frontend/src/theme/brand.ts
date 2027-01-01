@@ -6,9 +6,9 @@ import { EMPLOYER_COPY } from './copy-employer';
 
 const BRAND = {
   appName: 'JobMesh',
-  tagline: 'Tech jobs in India — without the fluff',
+  tagline: 'Tech jobs worldwide — without the fluff',
   fullName: 'JobMesh',
-  description: 'Fresh tech jobs from top Indian companies, updated daily. Direct apply links, no middlemen.',
+  description: 'Fresh tech jobs from companies around the world, updated daily. Direct apply links, no middlemen.',
   twitter: '',
   contact: '/legal',
 } as const;

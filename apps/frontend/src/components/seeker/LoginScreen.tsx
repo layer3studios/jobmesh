@@ -41,7 +41,7 @@ export default function LoginScreen() {
     <AuthLayout
       image="/landing/ink-hero.jpg"
       eyebrow="For people who apply"
-      statement="Every open tech role in India. One list, one login."
+      statement="Open tech roles from around the world. One list, one login."
       cardAction={(
         <Link href="/" aria-label="Back to home" className="auth-close press">
           <X size={15} />
@@ -94,7 +94,7 @@ export default function LoginScreen() {
       </ul>
 
       <p className="auth-fine">
-        We only use Google to identify you. No emails sent, no data shared.{' '}
+        We only use Google to identify you. We email you only if you turn on alerts or reminders.{' '}
         <Link href="/legal">Privacy & terms</Link>
       </p>
     </AuthLayout>

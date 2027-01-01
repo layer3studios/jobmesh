@@ -18,12 +18,14 @@ export async function GET() {
 
   const body = `# JobMesh
 
-> JobMesh (jobmesh.in) lists tech jobs in India, collected every day from companies' own careers pages. Every listing links straight to the employer's application — no recruiters, no reposts, free for candidates. Employers can also post roles and hire through JobMesh.
+> JobMesh (jobmesh.in) lists tech jobs from around the world, collected every day from companies' own careers pages. Every listing links straight to the employer's application — no recruiters, no reposts, free for candidates. Employers can also post roles and hire through JobMesh.
 
 ## Find jobs
 - [All tech jobs](${absoluteUrl('/jobs')}): search and filter by role, experience, salary, location, work mode and tech stack
-- [Tech jobs by city and role](${absoluteUrl('/tech-jobs')}): index of the pages below
-- [Companies hiring in India](${absoluteUrl('/directory')}): every company with open roles, each with its own page
+- [Tech jobs by city and role](${absoluteUrl('/tech-jobs')}): index of the pages below, for India
+- [Opportunities](${absoluteUrl('/opportunities')}): internships, apprenticeships, research programmes and fellowships with their deadlines
+- [Explore](${absoluteUrl('/explore')}): open jobs by country and city, funded startups and stated salaries
+- [Companies hiring](${absoluteUrl('/directory')}): every company with open roles, each with its own page
 
 ## Jobs by city
 ${group('city')}

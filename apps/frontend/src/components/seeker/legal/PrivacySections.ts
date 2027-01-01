@@ -17,7 +17,7 @@ export interface PrivacySection { title: string; body: string }
 export const SECTIONS: PrivacySection[] = [
   {
     title: '1. Who we are',
-    body: 'JobMesh (jobmesh.in) is operated by Layer3Studios. We help job seekers in India find and apply to roles. This notice explains what we do with your data and the choices you have.',
+    body: 'JobMesh (jobmesh.in) is operated by Layer3Studios. We help job seekers around the world find and apply to roles. This notice explains what we do with your data and the choices you have.',
   },
   {
     title: '2. What data we collect',
@@ -26,6 +26,9 @@ export const SECTIONS: PrivacySection[] = [
 • Profile: skills, saved jobs, applied jobs, daily goal.
 • Resume (optional): the file you upload, and the structured profile we build from it.
 • Applications: the details you send to an employer when you apply.
+• Tracking: the stages, notes and dates you add to your applications, and your saved answers.
+• Job alerts: the searches you save, and which jobs we already emailed you.
+• Connected apps: which assistants, such as Claude or ChatGPT, you allowed to use your account.
 We only ask for what a given feature needs.`,
   },
   {
@@ -34,18 +37,21 @@ We only ask for what a given feature needs.`,
 • To read your resume into a structured profile (parsing your resume).
 • To match you with relevant jobs (matching you with jobs).
 • To share an application with an employer you choose (apply to posting).
+• To email you the alerts and reminders you turn on, and nothing else of that kind.
+• To write suggestions, email drafts and interview questions when you ask for them.
 Each purpose is tied to a specific consent you give.`,
   },
   {
     title: '4. Who we share it with',
     body: `We share your data with:
 • Employers you choose to apply to — only the application you send them.
-• Google AI services — only your resume text, and only for parsing, if you consent.
+• Google AI services — only what your resume says, for reading it and for the suggestions you ask for, if you consent.
+• Assistants you connect — your resume match, your list of applications, and saving a job, as far as you allow. Never your notes, contact details or resume text.
 We do not sell your data, and we do not share it with advertisers or anyone else.`,
   },
   {
     title: '5. Cross-border transfer',
-    body: 'When you upload a resume, the text may be processed by Google\'s AI services hosted outside India. We do not store your resume PDF after parsing. This transfer happens only if you consent, and we flag it on your consent record.',
+    body: 'When you upload a resume or ask for AI suggestions, the text may be processed by Google\'s AI services hosted outside India. We do not store your resume PDF after parsing. This transfer happens only if you consent, and we flag it on your consent record.',
   },
   {
     title: '6. How long we keep it',
@@ -56,7 +62,7 @@ We do not sell your data, and we do not share it with advertisers or anyone else
   },
   {
     title: '7. Your rights',
-    body: 'You can ask us to give you a copy of your data (access), fix it (correction), delete it (erasure), or raise a complaint (grievance). Go to your Account Privacy page to exercise any of these.',
+    body: 'You can ask us to give you a copy of your data (access), fix it (correction), delete it (erasure, which you can cancel for 7 days), or raise a complaint (grievance). Go to your Account Privacy page to exercise any of these.',
   },
   {
     title: '8. How to withdraw consent',

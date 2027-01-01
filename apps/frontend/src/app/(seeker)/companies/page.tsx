@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   alternates: { canonical: absoluteUrl('/companies') },
   openGraph: {
     title: COPY.companies.metaTitle, description: COPY.companies.metaDescription,
-    url: absoluteUrl('/companies'), siteName: BRAND.appName, type: 'website', locale: 'en_IN',
+    url: absoluteUrl('/companies'), siteName: BRAND.appName, type: 'website', locale: 'en_US',
   },
 };
 

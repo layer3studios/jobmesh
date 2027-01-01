@@ -17,7 +17,7 @@ import type { IJob } from '../../../types';
 export const revalidate = 300;
 
 const JOBS_DESCRIPTION =
-  'All tech jobs from top Indian companies, updated daily. Filter by role, experience, salary, location, work mode and tech stack.';
+  'Tech jobs from companies around the world, updated daily. Filter by role, experience, salary, location, work mode and tech stack.';
 
 export const metadata: Metadata = {
   // `absolute`: the copy already ends in "· JobMesh" (the client sets the same

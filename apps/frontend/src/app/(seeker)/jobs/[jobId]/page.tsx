@@ -19,6 +19,9 @@ export const revalidate = 3600; // D_impl_3
 
 const VALID_THROUGH_FALLBACK_DAYS = 60;
 
+const SALARY_UNITS: Record<string, string> = { hour: 'HOUR', day: 'DAY', week: 'WEEK', month: 'MONTH' };
+const salaryUnit = (interval: string | null | undefined): string => SALARY_UNITS[interval ?? ''] ?? 'YEAR';
+
 function validThroughFrom(postedDate: string | null): string {
   const base = postedDate ? new Date(postedDate) : new Date();
   const valid = new Date(base);
@@ -110,15 +113,19 @@ export default async function JobDetailPage({ params }: { params: Promise<{ jobI
       title: job.JobTitle,
       descriptionHtml: job.Description ?? '',
       postedAt: job.PostedDate ?? new Date().toISOString(),
-      validThrough: validThroughFrom(job.PostedDate),
-      employmentType: job.ContractType ?? 'FULL_TIME',
+      validThrough: job.closesAt ?? validThroughFrom(job.PostedDate),
+      employmentType: job.ContractType && job.ContractType !== 'N/A' ? job.ContractType : null,
       companySlug: job.Company,
-      location: job.Location,
-      salary: job.SalaryMin != null || job.SalaryMax != null
+      location: job.city ?? job.Location,
+      countryCode: job.countryCode ?? null,
+      applicantCountryCodes: job.applyScope === 'countries' ? job.applyCountryCodes ?? [] : [],
+      // No currency stated means no salary claimed.
+      salary: job.SalaryCurrency && (job.SalaryMin != null || job.SalaryMax != null)
         ? {
             minValue: job.SalaryMin ?? undefined,
             maxValue: job.SalaryMax ?? undefined,
-            currency: job.SalaryCurrency ?? 'INR',
+            currency: job.SalaryCurrency,
+            unitText: salaryUnit(job.SalaryInterval),
           }
         : null,
       isRemote: job.IsRemote ?? false,

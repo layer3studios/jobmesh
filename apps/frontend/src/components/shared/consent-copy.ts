@@ -6,6 +6,8 @@
 import type { ConsentPurpose } from '@/types/dpdp';
 
 export const NOTICE_VERSION = 'v1.0-2026-07';
+/** The day the text of the notice last changed. Changing it shows signed-in people the update message once more. */
+export const NOTICE_UPDATED_ON = '2 January 2027';
 export const GRIEVANCE_EMAIL = 'privacy@jobmesh.in';
 
 export const PURPOSE_LABELS: Record<ConsentPurpose, string> = {

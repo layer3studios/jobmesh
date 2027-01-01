@@ -5,10 +5,10 @@
 
 export const SEEKER_HOME_COPY = {
   home: {
-    heroLabel: 'Tech jobs in India — without the fluff',
+    heroLabel: 'Tech jobs worldwide — without the fluff',
     heroTitle1: 'Find your next',
-    heroTitle2: 'tech role in India',
-    heroSubtitle: 'Fresh roles from top Indian tech companies, updated daily. Direct apply links, no middlemen.',
+    heroTitle2: 'tech role anywhere',
+    heroSubtitle: 'Fresh roles from tech companies around the world, updated daily. Direct apply links, no middlemen.',
     heroCTA: 'Browse jobs',
     heroSecondaryCTA: 'View companies',
     stat1Value: '50+',
@@ -16,8 +16,8 @@ export const SEEKER_HOME_COPY = {
     stat2Value: 'Daily',
     stat2Label: 'Fresh updates',
     companiesSectionLabel: 'Hiring now',
-    companiesSectionTitle1: 'Top companies in',
-    companiesSectionTitle2: 'India',
+    companiesSectionTitle1: 'Top companies',
+    companiesSectionTitle2: 'worldwide',
     scrollLeft: 'Scroll left',
     scrollRight: 'Scroll right',
     fullDirectory: 'Full directory',
@@ -41,15 +41,15 @@ export const SEEKER_HOME_COPY = {
     rolesAddedDaily: 'New roles daily',
     heroHeadPrefix: 'Find your next',
     heroHeadAccent: 'tech role',
-    heroHeadSuffix: 'in India',
+    heroHeadSuffix: 'anywhere',
     heroSubtitleBase:
-      'Fresh roles from top Indian tech companies, updated daily. Direct apply links, no middlemen',
+      'Fresh roles from tech companies around the world, updated daily. Direct apply links, no middlemen',
     noAccountRequired: 'no account required',
     searchPlaceholder: 'Job title, skill, or company…',
     searchAriaLabel: 'Search tech jobs',
     searchButton: 'Search',
-    locationDefault: 'All India',
-    locationAriaLabel: 'Change location — currently all of India',
+    locationDefault: 'Worldwide',
+    locationAriaLabel: 'Change location — currently worldwide',
     quickFiltersLabel: 'Try',
     quickFilters: ['React', 'Python', 'Data analyst', 'Remote', 'Fresher / Entry', 'DevOps', 'Backend'],
 
@@ -102,7 +102,7 @@ export const SEEKER_HOME_COPY = {
      * actually true of this board: every role links to the company's own
      * posting.
      */
-    heroLedeSeekerOnly: 'Fresh tech jobs from Indian companies, collected daily. Every role links straight to the company’s own posting — no recruiters, no reposts, no account needed to look.',
+    heroLedeSeekerOnly: 'Fresh tech jobs from companies around the world, collected daily. Every role links straight to the company’s own posting — no recruiters, no reposts, no account needed to look.',
     heroPrimaryCTA: 'Find roles',
     heroSecondaryCTA2: 'Hire talent',
     scrollCue: 'Scroll',

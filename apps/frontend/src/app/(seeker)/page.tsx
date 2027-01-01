@@ -33,9 +33,9 @@ export const metadata: Metadata = {
   title: { absolute: TITLE },
   description: BRAND.description,
   keywords: [
-    'tech jobs India', 'software engineer jobs India', 'IT jobs India',
-    'remote tech jobs India', 'fresher tech jobs', 'developer jobs Bangalore',
-    'startup jobs India', 'hiring companies India',
+    'tech jobs', 'software engineer jobs', 'remote tech jobs', 'internships',
+    'entry-level tech jobs', 'visa sponsorship jobs', 'startup jobs',
+    'tech jobs India', 'developer jobs Bangalore',
   ],
   alternates: { canonical: absoluteUrl('/') },
   openGraph: {
@@ -44,7 +44,7 @@ export const metadata: Metadata = {
     url: absoluteUrl('/'),
     siteName: BRAND.appName,
     type: 'website',
-    locale: 'en_IN',
+    locale: 'en_US',
   },
   twitter: {
     card: 'summary_large_image',

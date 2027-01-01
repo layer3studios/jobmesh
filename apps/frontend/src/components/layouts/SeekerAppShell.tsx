@@ -12,6 +12,7 @@ import { Briefcase, Building2, GraduationCap, Globe, Home as HomeIcon, User, Boo
 import { useTheme } from '../../context/theme/ThemeProvider';
 import { useSeeker } from '../../context/seeker/SeekerContext';
 import SkillsEditor from '../seeker/SkillsEditor';
+import PrivacyUpdateMessage from '../seeker/legal/PrivacyUpdateMessage';
 import Footer from './Footer';
 import TopNav from './parts/TopNav';
 import BottomNav from './parts/BottomNav';
@@ -89,6 +90,7 @@ export default function SeekerAppShell({ children, employerSideEnabled }: ShellP
         onLogout={logout}
         employerSideEnabled={employerSideEnabled}
       />}
+      {!isLanding && currentUser && <PrivacyUpdateMessage />}
 
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
         {/* key by path forces a clean unmount/remount per route — prevents the

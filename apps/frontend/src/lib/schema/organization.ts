@@ -19,7 +19,7 @@ export function buildOrganizationSchema(input: OrganizationSchemaInput = {}) {
     logo,
     description:
       input.description ??
-      'Fresh tech jobs from top Indian companies, updated daily. Direct apply links, no middlemen.',
+      'Fresh tech jobs from companies around the world, updated daily. Direct apply links, no middlemen.',
     sameAs: input.sameAs ?? [],
   };
 }

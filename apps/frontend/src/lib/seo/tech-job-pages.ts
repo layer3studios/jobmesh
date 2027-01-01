@@ -24,6 +24,9 @@ export interface TechJobPage {
   query: SeekerJobsQuery;
 }
 
+/** The feed is worldwide; these pages promise jobs in India. */
+const INDIA = 'IN';
+
 const city = (slug: string, name: string, locations: string[], intro: string): TechJobPage => ({
   slug: `it-jobs-in-${slug}`,
   kind: 'city',
@@ -31,7 +34,7 @@ const city = (slug: string, name: string, locations: string[], intro: string): T
   label: name,
   description: `{count} open IT and software jobs in ${name} from companies hiring directly. Updated daily, with direct apply links and no recruiters in between.`,
   intro,
-  query: { locations },
+  query: { locations, country: INDIA },
 });
 
 const role = (slug: string, name: string, search: string, intro: string): TechJobPage => ({
@@ -41,7 +44,7 @@ const role = (slug: string, name: string, search: string, intro: string): TechJo
   label: name,
   description: `{count} open ${name.toLowerCase()} jobs in India, posted by the companies hiring. Fresh every day, with salary where disclosed and a direct apply link.`,
   intro,
-  query: { search },
+  query: { search, country: INDIA },
 });
 
 export const TECH_JOB_PAGES: TechJobPage[] = [
@@ -52,7 +55,7 @@ export const TECH_JOB_PAGES: TechJobPage[] = [
     label: 'Remote',
     description: '{count} remote software and IT jobs open to candidates in India. Work-from-home roles from real employers, updated daily, apply directly.',
     intro: 'Every role here is listed by its employer as fully remote. Some are remote within India only, others hire across time zones, so check the location line on each listing before you apply.',
-    query: { workplace: 'remote' },
+    query: { workplace: 'remote', whoCanApply: INDIA },
   },
   {
     slug: 'fresher-tech-jobs',
@@ -61,7 +64,7 @@ export const TECH_JOB_PAGES: TechJobPage[] = [
     label: 'Freshers',
     description: '{count} entry-level software and IT jobs for freshers and 0-1 year graduates in India. Updated daily, straight from the companies hiring.',
     intro: 'Roles here are tagged entry level or 0-1 years of experience. Graduate programs, junior developer and trainee positions all land here as soon as companies post them.',
-    query: { entryLevel: true },
+    query: { entryLevel: true, country: INDIA },
   },
   city('bangalore', 'Bangalore', ['Bangalore', 'Bengaluru'],
     'Bangalore (Bengaluru) has the largest concentration of product companies, startups and global engineering centres in India, from fintech and SaaS to chip design.'),

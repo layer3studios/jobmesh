@@ -66,9 +66,9 @@ export function inferWorkplace(job: IJob): string | null {
 export function salaryText(job: IJob): string | null {
   if (job.SalaryInfo) return job.SalaryInfo;
   if (!job.SalaryMin && !job.SalaryMax) return null;
-  const inr = job.SalaryCurrency === 'INR' || !job.SalaryCurrency;
+  const inr = job.SalaryCurrency === 'INR';
   const fmt = (n: number) => inr && n >= 100000 ? `${(n / 100000).toFixed(n % 100000 === 0 ? 0 : 1)}L` : n >= 1000 ? `${Math.round(n / 1000)}K` : String(n);
-  const curr = inr ? '₹' : job.SalaryCurrency === 'USD' ? '$' : `${job.SalaryCurrency} `;
+  const curr = inr ? '₹' : job.SalaryCurrency === 'USD' ? '$' : job.SalaryCurrency ? `${job.SalaryCurrency} ` : '';
   const lo = job.SalaryMin ? `${curr}${fmt(job.SalaryMin)}` : null;
   const hi = job.SalaryMax ? `${curr}${fmt(job.SalaryMax)}` : null;
   const range = lo && hi ? `${lo} – ${hi}` : lo ?? hi ?? '';

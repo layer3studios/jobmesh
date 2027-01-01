@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { Container, Card, Button, PageHeader, Stack } from '../../ui';
-import { NOTICE_VERSION, GRIEVANCE_EMAIL } from '../../shared/consent-copy';
+import { NOTICE_VERSION, NOTICE_UPDATED_ON, GRIEVANCE_EMAIL } from '../../shared/consent-copy';
 import { KEY_POINTS, SECTIONS } from './PrivacySections';
 
 export default function Privacy() {
@@ -16,7 +16,7 @@ export default function Privacy() {
 
   return (
     <Container size="md" data-notice-version={NOTICE_VERSION} style={{ paddingTop: 'clamp(24px, 5vw, 40px)', paddingBottom: 60 }}>
-      <PageHeader label="LEGAL" title="Privacy Notice" subtitle={`Last updated: ${NOTICE_VERSION}`} />
+      <PageHeader label="LEGAL" title="Privacy Notice" subtitle={`Last updated: ${NOTICE_UPDATED_ON} (${NOTICE_VERSION})`} />
 
       <Card variant="raised" style={{ marginBottom: 20 }}>
         <p style={{ fontSize: '0.78rem', color: 'var(--accent)', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: 10 }}>

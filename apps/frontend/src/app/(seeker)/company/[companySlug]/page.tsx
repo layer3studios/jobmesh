@@ -32,7 +32,7 @@ export async function generateMetadata(
   const company = await findCompany(companySlug);
   if (!company) return { title: 'Company not found' };
   return {
-    title: `${company.companyName} jobs in India — ${company.openRoles} open ${company.openRoles === 1 ? 'role' : 'roles'}`,
+    title: `${company.companyName} jobs — ${company.openRoles} open ${company.openRoles === 1 ? 'role' : 'roles'}`,
     description: companyDescription(company),
     alternates: { canonical: absoluteUrl(`/company/${companySlug}`) },
   };
@@ -40,7 +40,7 @@ export async function generateMetadata(
 
 /** 120-160 character summary; the old one-liner was ~50 characters. */
 function companyDescription(company: ICompany): string {
-  const where = company.cities.length ? ` in ${company.cities.slice(0, 3).join(', ')}` : ' in India';
+  const where = company.cities.length ? ` in ${company.cities.slice(0, 3).join(', ')}` : '';
   const what = company.industry ? ` ${company.industry}` : '';
   const text = `${company.companyName} is hiring for ${company.openRoles} tech ${company.openRoles === 1 ? 'role' : 'roles'}${where}. See every open${what} position, updated daily, and apply directly on the ${company.companyName} careers site.`;
   return text.length <= 160 ? text : `${text.slice(0, 157).replace(/\s+\S*$/, '')}…`;

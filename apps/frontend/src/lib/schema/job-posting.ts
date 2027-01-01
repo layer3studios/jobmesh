@@ -3,6 +3,7 @@
 // description, datePosted, validThrough, employmentType, hiringOrganization,
 // jobLocation. Optional baseSalary is emitted ONLY when a salary is present
 // (never emit null — Google drops postings with malformed fields).
+import { countryName } from '../countries';
 import { getApplyUrl } from '../subdomain-urls';
 
 export interface JobPostingSchemaInput {
@@ -10,10 +11,15 @@ export interface JobPostingSchemaInput {
   descriptionHtml: string;
   postedAt: string;
   validThrough: string;
-  employmentType?: string;
+  /** null when the posting does not state one: nothing is claimed then. */
+  employmentType?: string | null;
   companySlug: string;
   location?: string;
   addressRegion?: string;
+  /** Two-letter code, or null when the posting names no country. Native postings leave it out: they are in India. */
+  countryCode?: string | null;
+  /** Countries a remote candidate may live in. Empty when the posting does not say. Native postings leave it out. */
+  applicantCountryCodes?: string[];
   salary?: { minValue?: number; maxValue?: number; currency?: string; unitText?: string } | null;
   isRemote?: boolean;
   /**
@@ -51,7 +57,11 @@ export function normalizeEmploymentType(raw?: string | null): string {
   return 'FULL_TIME';
 }
 
+const NATIVE_COUNTRY = 'IN';
+
 export function buildJobPostingSchema(job: JobPostingSchemaInput, company: JobPostingCompanyInput) {
+  const countryCode = job.countryCode === undefined ? NATIVE_COUNTRY : job.countryCode;
+  const locality = job.location ?? (job.countryCode === undefined ? 'India' : null);
   const schema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'JobPosting',
@@ -59,7 +69,7 @@ export function buildJobPostingSchema(job: JobPostingSchemaInput, company: JobPo
     description: job.descriptionHtml,
     datePosted: job.postedAt,
     validThrough: job.validThrough,
-    employmentType: normalizeEmploymentType(job.employmentType),
+    ...(job.employmentType === null ? {} : { employmentType: normalizeEmploymentType(job.employmentType) }),
     directApply: job.directApply ?? true,
     hiringOrganization: {
       '@type': 'Organization',
@@ -71,9 +81,9 @@ export function buildJobPostingSchema(job: JobPostingSchemaInput, company: JobPo
       '@type': 'Place',
       address: {
         '@type': 'PostalAddress',
-        addressLocality: job.location ?? 'India',
+        ...(locality ? { addressLocality: locality } : {}),
         ...(job.addressRegion ? { addressRegion: job.addressRegion } : {}),
-        addressCountry: 'IN',
+        ...(countryCode ? { addressCountry: countryCode } : {}),
       },
     },
   };
@@ -95,7 +105,8 @@ export function buildJobPostingSchema(job: JobPostingSchemaInput, company: JobPo
     // Google needs BOTH for a remote role: the telecommute flag, and where
     // applicants may live. Without jobLocationType it is listed as on-site.
     schema.jobLocationType = 'TELECOMMUTE';
-    schema.applicantLocationRequirements = { '@type': 'Country', name: 'India' };
+    const countries = (job.applicantCountryCodes ?? [NATIVE_COUNTRY]).map((code) => ({ '@type': 'Country', name: countryName(code) }));
+    if (countries.length > 0) schema.applicantLocationRequirements = countries.length === 1 ? countries[0] : countries;
   }
 
   return schema;

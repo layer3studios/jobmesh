@@ -49,6 +49,10 @@ export interface SeekerJobsQuery {
   workplace?: 'remote' | 'hybrid' | 'onsite';
   entryLevel?: boolean;
   search?: string;
+  /** Two-letter code of the country the job is in. */
+  country?: string;
+  /** Two-letter code: jobs that say people there can apply. */
+  whoCanApply?: string;
 }
 
 export interface SeekerJobsPage { jobs: IJob[]; totalJobs: number; totalPages: number }
@@ -62,6 +66,8 @@ export async function getSeekerJobsPageServer(query: SeekerJobsQuery = {}): Prom
   if (query.workplace) params.set('workplace', query.workplace);
   if (query.entryLevel) params.set('entryLevel', 'true');
   if (query.search) params.set('search', query.search);
+  if (query.country) params.set('country', query.country);
+  if (query.whoCanApply) params.set('whoCanApply', query.whoCanApply);
   const suffix = params.size ? `?${params}` : '';
   const body = await publicServerFetch<{ jobs?: IJob[]; totalJobs?: number; totalPages?: number } | IJob[]>(
     `/seeker/jobs${suffix}`, JOBS_REVALIDATE,

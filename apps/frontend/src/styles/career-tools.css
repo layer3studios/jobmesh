@@ -67,3 +67,10 @@
 [data-theme="dark"] .ex-map .maplibregl-ctrl-icon { filter: invert(1); }
 .ex-map .maplibregl-ctrl.maplibregl-ctrl-attrib { background: var(--surface); color: var(--ink-muted); font-size: 11px; }
 .ex-map .maplibregl-ctrl-attrib a { color: var(--ink-muted); }
+
+/* ── One-line message under the top bar ────────────────────────────────── */
+.ct-update { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.ct-update .ct-note { margin: 0; }
+.ct-update__close { flex-shrink: 0; display: grid; place-items: center; width: 32px; height: 32px; border: none; border-radius: 8px; background: none; color: var(--ink-muted); cursor: pointer; }
+.ct-update__close:hover { color: var(--ink); }
+.ct-update__close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

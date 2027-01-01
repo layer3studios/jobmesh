@@ -21,6 +21,16 @@ describe('buildJobPostingSchema', () => {
     expect(schema.jobLocationType).toBe('TELECOMMUTE');
     expect(schema.applicantLocationRequirements).toEqual({ '@type': 'Country', name: 'India' });
   });
+
+  it('claims no country, job type or applicant country that a scraped posting does not state', () => {
+    const unknown = buildJobPostingSchema({ ...BASE, isRemote: true, employmentType: null, countryCode: null, applicantCountryCodes: [] }, { name: 'Acme', sameAs: null });
+    expect(JSON.stringify(unknown)).not.toMatch(/India|"IN"/);
+    expect(unknown).not.toHaveProperty('employmentType');
+    expect(unknown).not.toHaveProperty('applicantLocationRequirements');
+    const german = buildJobPostingSchema({ ...BASE, isRemote: true, location: 'Berlin', countryCode: 'DE', applicantCountryCodes: ['DE', 'FR'] }, { name: 'Acme', sameAs: null });
+    expect(german.jobLocation).toMatchObject({ address: { addressLocality: 'Berlin', addressCountry: 'DE' } });
+    expect(german.applicantLocationRequirements).toEqual([{ '@type': 'Country', name: 'Germany' }, { '@type': 'Country', name: 'France' }]);
+  });
 });
 
 describe('normalizeEmploymentType', () => {

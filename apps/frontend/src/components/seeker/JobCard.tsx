@@ -26,7 +26,7 @@ function salaryDisplay(job: IJob): string | null {
   if (job.SalaryInfo) return job.SalaryInfo;
   if (job.SalaryMin && job.SalaryMax) {
     const fmt = (n: number) =>
-      (job.SalaryCurrency === 'INR' || !job.SalaryCurrency) && n >= 100000
+      job.SalaryCurrency === 'INR' && n >= 100000
         ? `${(n / 100000).toFixed(1)}L`
         : `${(n / 1000).toFixed(0)}K`;
     const curr =

@@ -36,11 +36,11 @@ export const metadata: Metadata = {
   // Set only when a canonical origin is configured (NEXT_PUBLIC_SITE_URL).
   ...(SITE_URL ? { metadataBase: new URL(SITE_URL) } : {}),
   title: {
-    default: 'JobMesh — Tech jobs in India, without the fluff',
+    default: 'JobMesh — Tech jobs worldwide, without the fluff',
     template: '%s | JobMesh',
   },
   description:
-    'Fresh tech jobs from top Indian companies, updated daily. Direct apply links, no middlemen.',
+    'Fresh tech jobs from companies around the world, updated daily. Direct apply links, no middlemen.',
   openGraph: { type: 'website', siteName: 'JobMesh' },
   twitter: { card: 'summary_large_image' },
 };

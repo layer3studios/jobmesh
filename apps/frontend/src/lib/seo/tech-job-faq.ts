@@ -15,7 +15,7 @@ const LAKH = 100_000;
 function yearlyInrSalaries(jobs: IJob[]): number[] {
   const values: number[] = [];
   for (const job of jobs) {
-    const currency = (job.SalaryCurrency ?? 'INR').toUpperCase();
+    const currency = (job.SalaryCurrency ?? '').toUpperCase();
     const interval = (job.SalaryInterval ?? 'year').toLowerCase();
     if (currency !== 'INR' || !/year|annual|annum/.test(interval)) continue;
     const mid = job.SalaryMin != null && job.SalaryMax != null
