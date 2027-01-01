@@ -16,6 +16,8 @@ export interface RightsRequest {
   submittedAt: string;
   dueBy: string;
   fulfilledAt: string | null;
+  /** Until then the person can cancel, and only a confirmed request deletes them. */
+  cancellableUntil: string | null;
 }
 
 /** What one fulfilment actually did — shown back so "Processed" is not a bare claim. */
@@ -32,6 +34,8 @@ export interface FulfilmentResult {
 export interface BulkFulfilmentResult {
   total: number;
   successCount: number;
+  /** Left out because they can still cancel. */
+  waitingCount: number;
   succeeded: FulfilmentResult[];
   failed: Array<{ id: string; message: string }>;
 }
@@ -56,9 +60,10 @@ export async function listOpenRightsRequests(type?: RightsRequest['requestType']
   return body.requests;
 }
 
-export async function fulfilRightsRequest(id: string): Promise<FulfilmentResult> {
+/** 409 ERASURE_WAITING_PERIOD while the person can still cancel, unless the admin confirms. */
+export async function fulfilRightsRequest(id: string, options: { isWaitingPeriodSkipped: boolean }): Promise<FulfilmentResult> {
   const body = await request<{ result: FulfilmentResult }>(
-    `/admin/dpdp/rights-requests/${encodeURIComponent(id)}/fulfil`, { method: 'POST' },
+    `/admin/dpdp/rights-requests/${encodeURIComponent(id)}/fulfil`, { method: 'POST', body: JSON.stringify(options) },
   );
   return body.result;
 }

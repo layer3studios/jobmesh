@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Upload, RefreshCw, ExternalLink } from 'lucide-react';
 import { Button, EmptyState, useToast } from '../../ui';
 import SeekerWorkspace from '../SeekerWorkspace';
+import ProfileAccountLinks from '../account/ProfileAccountLinks';
 import { useSeeker } from '../../../context/seeker/SeekerContext';
 import { fetchProfile, getGitHubProfile, getLeetCodeProfile, SeekerApiError } from '../../../api/seeker-api';
 import { fetchProfileSettings } from '../../../api/public-profile-api';
@@ -187,6 +188,7 @@ export default function Profile() {
           action={<Button variant="primary" iconLeft={<Upload size={14} />} onClick={() => setUploadOpen(true)}>Upload your resume</Button>}
         />
         <ResumeSheet isOpen={uploadOpen} onClose={() => setUploadOpen(false)} onParsed={() => void load()} />
+        <ProfileAccountLinks />
       </SeekerWorkspace>
     );
   }
@@ -299,6 +301,7 @@ export default function Profile() {
         </section>
         <ProfilePreview profile={previewProfile} settings={previewSettings} avatarUrl={currentUser?.picture} githubUser={proof.github} leetcodeUser={proof.leetcode} onJump={go} />
       </div>
+      <ProfileAccountLinks />
     </SeekerWorkspace>
   );
 }

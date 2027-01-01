@@ -1,7 +1,7 @@
 'use client';
 // FILE: src/components/seeker/consent/RightsRequestForm.tsx
 // The "exercise your rights" form on the Account Privacy page. Submits a DPDP
-// rights request (access/correction/erasure/grievance) and toasts the 90-day SLA.
+// rights request (access/correction/grievance; erasure is AccountDeletion) and toasts the 90-day SLA.
 
 import { useState } from 'react';
 import { Card, Button, Select, Textarea, Stack, Alert, useToast } from '@/components/ui';
@@ -11,7 +11,6 @@ import type { RightsRequestType } from '@/types/dpdp';
 const TYPE_OPTIONS = [
   { value: 'access', label: 'Request access to my data' },
   { value: 'correction', label: 'Request a correction' },
-  { value: 'erasure', label: 'Request erasure' },
   { value: 'grievance', label: 'File a grievance' },
 ];
 
@@ -42,7 +41,7 @@ export default function RightsRequestForm({ grievanceEmail }: { grievanceEmail: 
         <div>
           <h3 style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--ink)', marginBottom: 4 }}>Your rights</h3>
           <p style={{ fontSize: '0.875rem', color: 'var(--ink-muted)', lineHeight: 1.55 }}>
-            Ask us to access, correct, or erase your data, or file a grievance.
+            Ask us to access or correct your data, or file a grievance. To erase it, delete your account below.
           </p>
         </div>
         {error && <Alert type="error">{error}</Alert>}

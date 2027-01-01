@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Container, Card, Button, Badge, Alert, PageHeader, Stack, Spinner, Modal, useToast } from '@/components/ui';
 import { listConsents, withdrawConsent, DpdpApiError } from '@/api/dpdp-api';
 import { PURPOSE_LABELS, GRIEVANCE_EMAIL } from '@/components/shared/consent-copy';
+import AccountDeletion from './AccountDeletion';
 import RightsRequestForm from './RightsRequestForm';
 import type { Consent } from '@/types/dpdp';
 
@@ -114,6 +115,7 @@ export default function ConsentManager() {
           )}
 
           <RightsRequestForm grievanceEmail={GRIEVANCE_EMAIL} />
+          <AccountDeletion />
 
           <Card>
             <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--ink)', marginBottom: 6 }}>Grievance officer</h3>

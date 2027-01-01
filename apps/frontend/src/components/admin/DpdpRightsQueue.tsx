@@ -19,7 +19,9 @@ import {
   listOpenRightsRequests, fulfilRightsRequest, fulfilAllErasureRequests,
   type RightsRequest,
 } from '@/api/admin-dpdp-api';
+import { AdminApiError } from '@/api/admin-api';
 import { COPY } from '@/theme/brand';
+import ErasureConfirmModal, { isStillCancellable, type ErasureTarget } from './ErasureConfirmModal';
 
 const C = COPY.employer.dpdp;
 type LoadState = 'loading' | 'loaded' | 'error';
@@ -50,6 +52,7 @@ function RequestRow({ request, isBusy, onProcess }: {
         </div>
         <div style={{ fontSize: '0.72rem', color: 'var(--ink-faint)' }}>
           {C.columnSubmitted} {formatDate(request.submittedAt)} · {C.columnDue} {formatDate(request.dueBy)}
+          {isStillCancellable(request) && ` · ${C.canCancelUntil} ${formatDate(request.cancellableUntil ?? '')}`}
         </div>
       </div>
       <Badge variant="neutral" size="sm">{request.requestType}</Badge>
@@ -69,6 +72,7 @@ export default function DpdpRightsQueue() {
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [isBulkRunning, setIsBulkRunning] = useState(false);
+  const [target, setTarget] = useState<ErasureTarget | null>(null);
 
   const load = useCallback(async () => {
     setLoadState('loading');
@@ -83,13 +87,16 @@ export default function DpdpRightsQueue() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function processOne(id: string) {
-    setBusyId(id);
+  async function processOne(request: RightsRequest, options: { isWaitingPeriodSkipped: boolean }) {
+    setBusyId(request.id);
     try {
-      await fulfilRightsRequest(id);
+      await fulfilRightsRequest(request.id, options);
+      setTarget(null);
       showToast('success', C.processed);
       await load();
     } catch (error) {
+      // Cancelled, or still waiting: the list may be out of date, so show the current one.
+      if (error instanceof AdminApiError && error.status === 409) { setTarget(null); void load(); }
       showToast('error', messageOf(error, C.processFailed));
     } finally {
       setBusyId(null);
@@ -105,13 +112,15 @@ export default function DpdpRightsQueue() {
       showToast(
         result.failed.length > 0 ? 'error' : 'success',
         `Fulfilled ${result.successCount} of ${result.total}`
-        + (result.failed.length > 0 ? `, ${result.failed.length} failed` : '.'),
+        + (result.failed.length > 0 ? `, ${result.failed.length} failed` : '')
+        + (result.waitingCount > 0 ? `, ${result.waitingCount} can still cancel.` : '.'),
       );
       await load();
     } catch (error) {
       showToast('error', messageOf(error, C.processFailed));
     } finally {
       setIsBulkRunning(false);
+      setTarget(null);
     }
   }
 
@@ -137,7 +146,7 @@ export default function DpdpRightsQueue() {
             key={request.id}
             request={request}
             isBusy={busyId === request.id || isBulkRunning}
-            onProcess={() => void processOne(request.id)}
+            onProcess={() => setTarget({ kind: 'one', request })}
           />
         ))}
       </Stack>
@@ -150,12 +159,16 @@ export default function DpdpRightsQueue() {
         title={C.queueTitle}
         subtitle={C.queueSubtitle}
         actions={requests.length > 0 ? (
-          <Button size="sm" loading={isBulkRunning} onClick={() => void processAll()}>
+          <Button size="sm" loading={isBulkRunning} onClick={() => setTarget({ kind: 'all' })}>
             {C.processAll}
           </Button>
         ) : undefined}
       />
       <Card>{renderBody()}</Card>
+      <ErasureConfirmModal
+        target={target} isBusy={busyId !== null || isBulkRunning} onClose={() => setTarget(null)}
+        onConfirm={(options) => void (target?.kind === 'one' ? processOne(target.request, options) : processAll())}
+      />
     </Stack>
   );
 }

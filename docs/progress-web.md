@@ -11,7 +11,7 @@ Work happens on `feat/web-screens`, made from `dev` (2db0396). Only the test dat
 | 5. Email this company | done: in the job detail |
 | 6. Tracker | done: "Details" on each application in `/pipeline`, `components/seeker/tracker/` |
 | 7. Explore | done: `/explore`, `components/seeker/explore/`; only `create-jobs-map.ts` touches MapLibre |
-| 8. Profile, connected apps, account deletion | |
+| 8. Profile, connected apps, account deletion | done: `/account/answers`, `/account/apps`, `/account/privacy`, admin `/admin/dpdp`; linked from the bottom of `/profile` |
 | 9. Worldwide wording, privacy notice message | |
 | `/employer/login` hidden by the flag | done: one check in `app/(employer)/employer/layout.tsx` covers every employer page |
 | 32 old frontend tests | |

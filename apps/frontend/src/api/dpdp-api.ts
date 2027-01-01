@@ -93,6 +93,12 @@ export async function submitRightsRequest(input: SubmitRightsRequestInput): Prom
   return body.request;
 }
 
+/** Keeps the account. Possible until the request's `cancellableUntil`. */
+export async function cancelRightsRequest(requestId: string): Promise<RightsRequest> {
+  const body = await request<{ request: RightsRequest }>(`/dpdp/rights-requests/${encodeURIComponent(requestId)}/cancel`, { method: 'POST' });
+  return body.request;
+}
+
 // ─── Candidate self-service data export (public, no account) ──────────
 // These two hit /api/public/dpdp rather than /api/dpdp: the person asking has no
 // JobMesh account, and the emailed one-time token is the only credential involved.
