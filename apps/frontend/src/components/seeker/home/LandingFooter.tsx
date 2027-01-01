@@ -11,6 +11,7 @@ import { useAnalyticsConsent } from '../../../hooks/useAnalyticsConsent';
 const LINKS = [
   { href: '/jobs', label: COPY.home.footerJobs },
   { href: '/opportunities', label: 'Opportunities' },
+  { href: '/explore', label: 'Explore' },
   { href: '/directory', label: COPY.home.footerCompanies },
   { href: '/tech-jobs', label: 'By city & role' },
   { href: '/blog', label: 'Blog' },

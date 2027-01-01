@@ -49,6 +49,7 @@ export default function Footer({ audience = 'seeker' }: { audience?: Audience })
   const navigate: FooterLink[] = copy ? copy.navigate : [
     ['/jobs', COPY.footer.jobFeedLink],
     ['/opportunities', 'Opportunities'],
+    ['/explore', 'Explore'],
     ['/directory', COPY.footer.companiesLink],
     ['/tech-jobs', 'Jobs by city & role'],
     ['/blog', 'Blog'],

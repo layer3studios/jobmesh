@@ -10,7 +10,7 @@ Work happens on `feat/web-screens`, made from `dev` (2db0396). Only the test dat
 | 4. Resume match | done: in the job detail, `components/seeker/career/` |
 | 5. Email this company | done: in the job detail |
 | 6. Tracker | done: "Details" on each application in `/pipeline`, `components/seeker/tracker/` |
-| 7. Explore | |
+| 7. Explore | done: `/explore`, `components/seeker/explore/`; only `create-jobs-map.ts` touches MapLibre |
 | 8. Profile, connected apps, account deletion | |
 | 9. Worldwide wording, privacy notice message | |
 | `/employer/login` hidden by the flag | done: one check in `app/(employer)/employer/layout.tsx` covers every employer page |
