@@ -58,6 +58,18 @@ export const FLAG_COPY: Record<FeatureFlagName, FlagCopy> = {
     whenOff: 'Inactive candidates stay on their boards. Companies that never set a limit are not affected either way.',
     confirmTitle: 'Pause archiving stale candidates?',
   },
+  userEmailsEnabled: {
+    title: 'Alert and reminder emails',
+    description: 'Job alerts, closing-soon reminders and follow-up reminders, sent only to people who turned them on.',
+    whenOff: 'No alert or reminder is sent. People can still create and change them, and overdue ones send one email, not several, once this is switched back on.',
+    confirmTitle: 'Stop alert and reminder emails?',
+  },
+  mcpEnabled: {
+    title: 'Claude and ChatGPT connector',
+    description: 'The address that lets assistants search jobs, and use an account its owner connected.',
+    whenOff: 'Connected assistants get an error until this is switched back on. Nobody is disconnected, and the website is not affected.',
+    confirmTitle: 'Pause the connector?',
+  },
   // Starts OFF: it cannot be undone.
   erasureCronEnabled: {
     title: 'Erasure requests',
@@ -82,6 +94,8 @@ export const FLAG_ORDER: FeatureFlagName[] = [
   'validatorCronEnabled',
   'postingDeadlineCronEnabled',
   'autoArchiveCronEnabled',
+  'userEmailsEnabled',
+  'mcpEnabled',
   'erasureCronEnabled',
   'publicApplyEnabled',
   'employerSideEnabled',

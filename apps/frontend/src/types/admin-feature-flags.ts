@@ -9,6 +9,8 @@ export type FeatureFlagName =
   | 'validatorCronEnabled'
   | 'postingDeadlineCronEnabled'
   | 'autoArchiveCronEnabled'
+  | 'userEmailsEnabled'
+  | 'mcpEnabled'
   | 'erasureCronEnabled'
   | 'employerSideEnabled';
 
