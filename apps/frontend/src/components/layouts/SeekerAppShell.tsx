@@ -8,7 +8,7 @@
 // SeekerContext + ThemeProvider + useViewport here.
 import { useEffect, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { Briefcase, Building2, Home as HomeIcon, User, BookOpen } from 'lucide-react';
+import { Briefcase, Building2, GraduationCap, Home as HomeIcon, User, BookOpen } from 'lucide-react';
 import { useTheme } from '../../context/theme/ThemeProvider';
 import { useSeeker } from '../../context/seeker/SeekerContext';
 import SkillsEditor from '../seeker/SkillsEditor';
@@ -53,6 +53,7 @@ export default function SeekerAppShell({ children, employerSideEnabled }: ShellP
   // site itself links to from somewhere people look.
   const navItems: NavItem[] = currentUser ? [
     { to: '/jobs', label: 'Jobs', icon: <Briefcase size={18} /> },
+    { to: '/opportunities', label: 'Opportunities', icon: <GraduationCap size={18} />, isHiddenOnPhoneBar: true },
     { to: '/today', label: 'Today', icon: <HomeIcon size={18} /> },
     { to: '/directory', label: 'Companies', icon: <Building2 size={18} /> },
     { to: '/blog', label: 'Guides', icon: <BookOpen size={18} /> },
@@ -60,6 +61,7 @@ export default function SeekerAppShell({ children, employerSideEnabled }: ShellP
   ] : [
     { to: '/', label: 'Home', icon: <HomeIcon size={18} /> },
     { to: '/jobs', label: 'Jobs', icon: <Briefcase size={18} /> },
+    { to: '/opportunities', label: 'Opportunities', icon: <GraduationCap size={18} />, isHiddenOnPhoneBar: true },
     { to: '/directory', label: 'Companies', icon: <Building2 size={18} /> },
     { to: '/blog', label: 'Guides', icon: <BookOpen size={18} /> },
   ];
@@ -95,7 +97,7 @@ export default function SeekerAppShell({ children, employerSideEnabled }: ShellP
       </main>
 
       {!isLanding && <Footer />}
-      {!isLanding && isMobile && <BottomNav items={navItems} />}
+      {!isLanding && isMobile && <BottomNav items={navItems.filter((item) => !item.isHiddenOnPhoneBar)} />}
 
       {skillsEditorOpen && <SkillsEditor onClose={closeSkillsEditor} />}
     </div>

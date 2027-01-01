@@ -15,7 +15,7 @@ export const revalidate = 3600;
 // The landing pages (/find-work, /companies, /hire) and the SEO hubs were
 // missing here, so Google only found them by following links.
 const STATIC_PATHS = [
-  '/', '/jobs', '/find-work', '/companies', '/hire', '/directory', '/tech-jobs', '/blog',
+  '/', '/jobs', '/find-work', '/companies', '/hire', '/directory', '/opportunities', '/tech-jobs', '/blog',
   '/legal', '/legal/privacy',
 ];
 

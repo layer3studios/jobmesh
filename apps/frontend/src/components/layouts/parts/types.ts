@@ -5,6 +5,8 @@ export interface NavItem {
   to: string;
   label: string;
   icon: ReactNode;
+  /** Top bar only. The phone bar has room for five; the phone menu and the footer link the rest. */
+  isHiddenOnPhoneBar?: boolean;
 }
 
 export const utilityBtn: CSSProperties = {
