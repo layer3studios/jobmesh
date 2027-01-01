@@ -7,8 +7,8 @@ Work happens on `feat/web-screens`, made from `dev` (2db0396). Only the test dat
 | 1. Job filters and proof labels | done |
 | 2. Job alerts | done: `/alerts`, "Save as alert" on the jobs page, reminder emails |
 | 3. Opportunities page | done: `/opportunities`, in the top bar, footer and phone menu |
-| 4. Resume match | |
-| 5. Email this company | |
+| 4. Resume match | done: in the job detail, `components/seeker/career/` |
+| 5. Email this company | done: in the job detail |
 | 6. Tracker | |
 | 7. Explore | |
 | 8. Profile, connected apps, account deletion | |

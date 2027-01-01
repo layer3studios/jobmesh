@@ -36,3 +36,11 @@
 .ct-filters > .ct-note { flex-basis: 100%; }
 .ct-row__actions--stack { flex-direction: column; align-items: flex-end; }
 @media (max-width: 639px) { .ct-row__actions--stack { flex-direction: row; align-items: center; } .ct-filters__field { flex: 1 1 100%; } }
+
+/* ── Match checks ──────────────────────────────────────────────────────── */
+.ct-checks__row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+.ct-checks__name { font-family: var(--font-jetbrains-mono), ui-monospace, monospace; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
+.ct-checks__text { color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; }
+@media (max-width: 479px) { .ct-checks__row { grid-template-columns: minmax(0, 1fr) auto; } .ct-checks__text { grid-column: 1 / -1; grid-row: 2; } }
+.ct-button-link { border: none; background: none; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ct-button-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
