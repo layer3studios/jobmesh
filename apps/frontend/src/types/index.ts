@@ -1,4 +1,6 @@
 // FILE: src/types/index.ts
+import type { JobFacts } from './job-facts';
+
 export interface AppUser {
   name: string;
   email: string;
@@ -16,7 +18,7 @@ export interface IJobAutoTags {
   education: string | null;
 }
 
-export interface IJob {
+export interface IJob extends JobFacts {
   _id: string;
   JobID: string;
   JobTitle: string;

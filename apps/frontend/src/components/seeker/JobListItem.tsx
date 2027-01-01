@@ -8,7 +8,7 @@ import { CheckCircle2, Bookmark, ChevronRight } from 'lucide-react';
 import type { IJob } from '../../types';
 import CompanyLogo from './CompanyLogo';
 
-export type CompactBadge = { key: string; label: string; bg: string; color: string };
+export type CompactBadge = { key: string; label: string; bg: string; color: string; title?: string };
 
 export interface JobListItemProps {
   job: IJob;
@@ -57,7 +57,7 @@ const JobListItem = memo(function JobListItem({
           <div className="jb-row__tags">
             {isNew && <span className="jb-tag jb-tag--ink">New</span>}
             {showSkillMatch && <span className="jb-tag jb-tag--match">{skillMatchText}</span>}
-            {tags.map(b => <span key={b.key} className="jb-tag">{b.label}</span>)}
+            {tags.map(b => <span key={b.key} className="jb-tag" title={b.title}>{b.label}</span>)}
           </div>
         )}
       </div>

@@ -1,40 +1,47 @@
 // FILE: src/components/seeker/JobDetailPanel/Overview.tsx
-// The job's facts as a key / value table: where, how, how senior, how much,
-// when, and where the listing came from. A missing fact says so quietly
-// ("Not disclosed") rather than vanishing — the seeker should know we looked.
-import { MapPin, Laptop, Layers, IndianRupee, CalendarDays, Link2, Briefcase, GraduationCap } from 'lucide-react';
+// The job's facts as a key / value table. Each answer that was read from the
+// posting carries the posting's own words under it, as proof. A missing fact
+// says "Not stated" rather than vanishing — the seeker should know we looked.
+import { Banknote, MapPin, Laptop, Layers, CalendarDays, CalendarClock, Globe2, Link2, Briefcase, GraduationCap, Sprout, Stamp } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { IJob } from '../../../types';
-import { getAutoTags, inferWorkplace, relTime, salaryText } from './job-detail-helpers';
+import { getAutoTags, relTime } from './job-detail-helpers';
+import {
+  NOT_STATED, closingFact, entryLevelFact, payFact, typeFact, visaFact, whoCanApplyFact, workModeFact, type StatedFact,
+} from './job-fact-text';
 
-interface Row { key: string; icon: ReactNode; label: string; value: string | null; muted?: boolean }
+interface Row { key: string; icon: ReactNode; label: string; fact: StatedFact; isAlwaysShown?: boolean }
+
+const plain = (text: string | null | undefined): StatedFact => ({ text: text || null, quote: null });
+
+function buildRows(job: IJob): Row[] {
+  const auto = getAutoTags(job);
+  const rows: Row[] = [
+    { key: 'loc', icon: <MapPin size={11} />, label: 'Location', fact: plain(job.Location) },
+    { key: 'mode', icon: <Laptop size={11} />, label: 'Work mode', fact: workModeFact(job), isAlwaysShown: true },
+    { key: 'apply', icon: <Globe2 size={11} />, label: 'Can apply', fact: whoCanApplyFact(job), isAlwaysShown: true },
+    { key: 'visa', icon: <Stamp size={11} />, label: 'Visa', fact: visaFact(job), isAlwaysShown: true },
+    { key: 'entry', icon: <Sprout size={11} />, label: 'Level', fact: entryLevelFact(job), isAlwaysShown: true },
+    { key: 'exp', icon: <Layers size={11} />, label: 'Experience', fact: plain(auto.experienceBand), isAlwaysShown: true },
+    { key: 'pay', icon: <Banknote size={11} />, label: 'Pay', fact: payFact(job), isAlwaysShown: true },
+    { key: 'role', icon: <Briefcase size={11} />, label: 'Role', fact: plain(auto.roleCategory ?? job.Department) },
+    { key: 'type', icon: <GraduationCap size={11} />, label: 'Type', fact: typeFact(job) },
+    { key: 'closes', icon: <CalendarClock size={11} />, label: 'Closes', fact: closingFact(job) },
+    { key: 'posted', icon: <CalendarDays size={11} />, label: 'Posted', fact: plain(relTime(job.PostedDate || job.createdAt || job.scrapedAt || null)) },
+    { key: 'src', icon: <Link2 size={11} />, label: 'Source', fact: plain(job.ATSPlatform || job.sourceSite) },
+  ];
+  return rows.filter((row) => row.fact.text !== null || row.isAlwaysShown);
+}
 
 export default function Overview({ job }: { job: IJob }) {
-  const auto = getAutoTags(job);
-  const wp = inferWorkplace(job);
-  const salary = salaryText(job);
-  const posted = relTime(job.PostedDate || job.createdAt || job.scrapedAt || null);
-  const contract = job.ContractType && job.ContractType !== 'N/A' ? job.ContractType : null;
-  const source = job.ATSPlatform || job.sourceSite || null;
-
-  const rows: Row[] = [
-    { key: 'loc', icon: <MapPin size={11} />, label: 'Location', value: job.Location || null },
-    { key: 'mode', icon: <Laptop size={11} />, label: 'Work mode', value: wp, muted: !wp },
-    { key: 'exp', icon: <Layers size={11} />, label: 'Experience', value: auto.experienceBand ?? (auto.isEntryLevel ? 'Fresher' : null), muted: !auto.experienceBand && !auto.isEntryLevel },
-    { key: 'role', icon: <Briefcase size={11} />, label: 'Role', value: auto.roleCategory ?? job.Department ?? null },
-    { key: 'sal', icon: <IndianRupee size={11} />, label: 'Salary', value: salary, muted: !salary },
-    { key: 'posted', icon: <CalendarDays size={11} />, label: 'Posted', value: posted },
-    ...(contract ? [{ key: 'type', icon: <GraduationCap size={11} />, label: 'Type', value: contract }] : []),
-    ...(source ? [{ key: 'src', icon: <Link2 size={11} />, label: 'Source', value: source }] : []),
-  ].filter(r => r.value !== null || r.muted);
-
   return (
     <dl className="jb-kv" aria-label="Overview">
-      {rows.map(r => (
-        <div key={r.key} className="jb-kv__row">
-          <dt className="jb-kv__k">{r.icon}{r.label}</dt>
-          <dd className={`jb-kv__v${r.value ? '' : ' jb-kv__v--muted'}`} style={{ margin: 0 }}>
-            {r.value ?? 'Not disclosed'}
+      {buildRows(job).map(({ key, icon, label, fact }) => (
+        <div key={key} className="jb-kv__row">
+          <dt className="jb-kv__k">{icon}{label}</dt>
+          <dd className={`jb-kv__v${fact.text ? '' : ' jb-kv__v--muted'}`} style={{ margin: 0 }}>
+            {fact.text ?? NOT_STATED}
+            {fact.quote && <q className="jb-kv__quote" title={`From the posting: “${fact.quote}”`}>{fact.quote}</q>}
           </dd>
         </div>
       ))}
